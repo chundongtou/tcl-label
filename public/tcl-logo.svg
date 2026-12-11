@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 444 72" width="444" height="72" role="img" aria-label="TCL 中环">
+  <!-- 按 PDF 页眉重绘：红色 TCL + 黑色 中环，比例 44.41×7.15mm -->
+  <rect width="444" height="72" fill="none"/>
+  <text x="0" y="58"
+        font-family="'Arial Narrow', Arial, sans-serif"
+        font-weight="700"
+        font-size="72"
+        fill="#E60012"
+        textLength="156"
+        lengthAdjust="spacingAndGlyphs">TCL</text>
+  <text x="176" y="58"
+        font-family="'SimHei', 'Microsoft YaHei', sans-serif"
+        font-weight="700"
+        font-size="66"
+        fill="#000000"
+        textLength="132"
+        lengthAdjust="spacingAndGlyphs">中环</text>
+</svg>

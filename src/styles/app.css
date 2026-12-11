@@ -1,0 +1,301 @@
+/* 界面外壳 —— 与标签版式无关，只管三栏布局与控件 */
+
+:root {
+  --c-brand: #e60012;
+  --c-ink: #1c1e21;
+  --c-muted: #6b7280;
+  --c-line: #d9dde3;
+  --c-bg: #f5f6f8;
+  --c-panel: #ffffff;
+  --c-warn: #b45309;
+  --c-err: #b91c1c;
+  --c-ok: #15803d;
+  --radius: 8px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font: 14px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--c-ink);
+  background: var(--c-bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 300px;
+  gap: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.col {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--c-panel);
+}
+
+.col-left { border-right: 1px solid var(--c-line); }
+.col-right { border-left: 1px solid var(--c-line); }
+.col-center { background: var(--c-bg); display: flex; flex-direction: column; }
+
+/* ---- 面板通用 ---- */
+.panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--c-panel);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.panel-body { padding: 12px 14px 24px; }
+
+.group {
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  padding: 10px 12px 12px;
+  margin-bottom: 12px;
+}
+
+.group > legend,
+.group > .group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-muted);
+  margin-bottom: 8px;
+}
+
+.field { margin-bottom: 10px; }
+
+.field:last-child { margin-bottom: 0; }
+
+.field label {
+  display: block;
+  font-size: 12px;
+  color: var(--c-muted);
+  margin-bottom: 4px;
+}
+
+.field label .req { color: var(--c-brand); }
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+  width: 100%;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-ink);
+  background: #fff;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  outline: none;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--c-brand);
+  box-shadow: 0 0 0 3px rgba(230, 0, 18, 0.1);
+}
+
+input.bad, select.bad { border-color: var(--c-err); background: #fff5f5; }
+
+textarea { resize: vertical; min-height: 56px; }
+
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+.hint {
+  font-size: 11.5px;
+  color: var(--c-muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.hint.err { color: var(--c-err); }
+.hint.ok { color: var(--c-ok); }
+.hint.warn { color: var(--c-warn); }
+
+/* ---- 按钮 ---- */
+button {
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid var(--c-line);
+  background: #fff;
+  color: var(--c-ink);
+  padding: 7px 12px;
+  transition: border-color .12s, color .12s, background .12s;
+}
+
+button:hover:not(:disabled) { border-color: var(--c-brand); color: var(--c-brand); }
+
+button.primary {
+  background: var(--c-brand);
+  border-color: var(--c-brand);
+  color: #fff;
+}
+
+button.primary:hover:not(:disabled) { background: #c5000f; color: #fff; }
+
+button.ghost { border-color: transparent; background: transparent; }
+
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.btn-row > button { flex: 1 1 auto; }
+
+/* ---- 分段选择 ---- */
+.seg {
+  display: flex;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.seg button {
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  padding: 7px 6px;
+  font-size: 12.5px;
+  background: #fff;
+}
+
+.seg button + button { border-left: 1px solid var(--c-line); }
+
+.seg button.on {
+  background: var(--c-brand);
+  color: #fff;
+}
+
+/* ---- 预览区 ---- */
+.preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--c-panel);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.preview-bar .spacer { flex: 1; }
+
+.preview-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.preview-item {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .14);
+  background: #fff;
+}
+
+.preview-caption {
+  font-size: 11.5px;
+  color: var(--c-muted);
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+/* ---- 批次列表 ---- */
+.batch-list { display: flex; flex-direction: column; gap: 6px; }
+
+.batch-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.batch-item .serial {
+  font-family: ui-monospace, Consolas, monospace;
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+}
+
+.batch-item .meta { color: var(--c-muted); font-size: 11px; }
+
+.batch-item.picked { border-color: var(--c-brand); background: #fff5f6; }
+
+.empty {
+  padding: 24px 8px;
+  text-align: center;
+  color: var(--c-muted);
+  font-size: 12.5px;
+}
+
+/* ---- 打印根：屏幕上不显示 ---- */
+.print-root {
+  display: none;
+  /* 屏幕态直接跳过整棵子树的布局/尺寸计算，200 张时才不会拖慢生成 */
+  contain: layout style;
+}
+
+/* ---- 响应式 ---- */
+@media (max-width: 1100px) {
+  .app { grid-template-columns: 300px minmax(0, 1fr); }
+  .col-right { display: none; }
+}
+
+@media (max-width: 760px) {
+  .app {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  .col { overflow: visible; }
+  .col-left, .col-right { display: block; border: none; }
+  .col-center { min-height: 60vh; }
+  .panel-head { position: static; }
+  .preview-stage { padding: 10px; }
+}
+
+/* ---- 深色（仅界面，不影响打印） ---- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-ink: #e6e8ec;
+    --c-muted: #9aa4b2;
+    --c-line: #2b323d;
+    --c-bg: #12161c;
+    --c-panel: #161a20;
+  }
+  body { background: var(--c-bg); }
+  input, select, textarea, button, .seg button, .batch-item { background: #1b2027; color: var(--c-ink); }
+  .seg button.on, button.primary { background: var(--c-brand); color: #fff; }
+  .preview-item { background: #fff; }
+}
