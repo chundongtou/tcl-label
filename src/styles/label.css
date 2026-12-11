@@ -307,6 +307,8 @@
   .pallet-barcode-page {
     page-break-after: always;
     break-after: page;
+    /* 纸面是 150×120，托盘条码 50×30 居中摆放，便于沿框裁切 */
+    margin: 45mm auto 0;
   }
 
   .pallet-barcode-page:last-child {
