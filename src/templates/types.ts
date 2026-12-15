@@ -26,6 +26,10 @@ export interface LabelData {
   serial: string
   /** 图纸号 */
   drawing: string
+  /** 批次号（一道新能源模板用） */
+  batchNo?: string
+  /** 客户品牌：tcl（默认）/ das */
+  brand?: 'tcl' | 'das'
   /** 备注区变体 */
   remarkVariant: RemarkVariant
   /** 已勾选的备注项（AA10 / 有纸 等） */

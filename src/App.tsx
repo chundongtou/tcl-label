@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LabelForm, { type FormState, DEFAULT_FORM, formToNumbering } from './components/LabelForm'
 import LabelPreview from './components/LabelPreview'
 import BatchPanel from './components/BatchPanel'
@@ -7,6 +7,7 @@ import { buildRange, buildBoxToPalletMap, toYYMMDD } from './lib/numbering'
 import { computeValidity, formatDisplayDate, formatInputDate, today } from './lib/dateRules'
 import { buildQrPayload, type QrValues } from './lib/qrPayload'
 import { findMaterial } from './lib/materials'
+import { parseDeliveryWorkbook, buildDeliveryLabels, type DeliveryIssue } from './lib/deliveryImport'
 import {
   ensureVersion,
   loadBatches,
@@ -29,6 +30,9 @@ export default function App() {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [showSettings, setShowSettings] = useState(false)
   const [toast, setToast] = useState('')
+  const [imported, setImported] = useState<LabelData[]>([])
+  const [importNote, setImportNote] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
 
   // 首次加载：读 localStorage
   useEffect(() => {
@@ -136,54 +140,85 @@ export default function App() {
     [labelDataList, picked],
   )
 
+  /** 导入的送货单标签优先于手动表单；清空则回到手动模式 */
+  const activeLabels = imported.length > 0 ? imported : selectedLabels
+
+  const handleImportFile = useCallback(async (file: File) => {
+    try {
+      const buffer = await file.arrayBuffer()
+      const parsed = parseDeliveryWorkbook(buffer)
+      const notes: string[] = []
+      if (parsed.issues.length > 0) {
+        notes.push(...parsed.issues.slice(0, 8).map((i) => `第 ${i.rowNumber} 行 ${i.field}：${i.message}`))
+        if (parsed.issues.length > 8) notes.push(`……另有 ${parsed.issues.length - 8} 条` )
+      }
+      if (parsed.rows.length === 0) {
+        setImportNote(notes.join('；') || '没有解析到数据行')
+        setImported([])
+        return
+      }
+      const { labels } = buildDeliveryLabels(parsed.rows, { includePallet: true })
+      const boxCount = labels.filter((l) => l.kind === 'box').length
+      const palletCount = labels.filter((l) => l.kind === 'pallet').length
+      setImported(labels)
+      setImportNote(
+        `已导入 ${parsed.rows.length} 行 → ${boxCount} 张箱标签 + ${palletCount} 张托标签` +
+        (notes.length ? `；注意：${notes.join('；')}` : ''),
+      )
+      setToast(`已导入 ${labels.length} 张标签`)
+    } catch (err) {
+      setImportNote('解析失败：' + (err as Error).message)
+    }
+  }, [])
+
   // ---- 动作 ----
   const handleGenerate = useCallback(() => {
-    if (!range.ok || labelDataList.length === 0) {
-      setToast('编号未通过校验，先看左侧提示')
+    if (activeLabels.length === 0) {
+      setToast('没有可加入批次的标签')
       return
     }
-    const next: BatchItem[] = labelDataList.map((d, i) => ({
+    const next: BatchItem[] = activeLabels.map((d, i) => ({
       id: `${Date.now()}-${i}-${d.serial}`,
       createdAt: new Date().toISOString(),
       serial: d.serial,
       kind: d.kind,
       materialId: form.materialId,
-      materialType: material?.type ?? '',
+      materialType: d.name || material?.type || '',
       pn: d.pn,
       name: d.name,
       desc: d.desc,
       code: d.code,
       qty: d.qty,
       unit: d.unit,
-      productionDate: formatInputDate(form.prodDate),
+      productionDate: d.prodDate || formatInputDate(form.prodDate),
       validityDate: d.validDate,
       drawingNo: d.drawing,
-      remark: form.remarkText,
+      remark: d.remarkText ?? form.remarkText,
       remarkVariant: d.remarkVariant,
-      remarkChecked: form.remarkChecked,
-      filmModel: form.filmModel,
-      glazeModel: form.glazeModel,
+      remarkChecked: d.remarkChecked ?? form.remarkChecked,
+      filmModel: d.filmModel ?? form.filmModel,
+      glazeModel: d.glazeModel ?? form.glazeModel,
     }))
     const merged = [...next, ...batches].slice(0, 500)
     setBatches(merged)
     saveBatches(merged)
     setPicked(new Set(next.map((n) => n.serial)))
     setToast(`已加入 ${next.length} 张到批次列表`)
-  }, [range.ok, labelDataList, form, material, batches])
+  }, [activeLabels, form, material, batches])
 
   const handlePrint = useCallback(() => {
-    if (selectedLabels.length === 0) {
+    if (activeLabels.length === 0) {
       setToast('没有可打印的标签')
       return
     }
     window.print()
-  }, [selectedLabels.length])
+  }, [activeLabels.length])
 
   const handleExportCsv = useCallback(() => {
-    if (selectedLabels.length === 0) return
-    const head = ['序号', '箱/托号', '类型', '物料编码', '物料名称', '规格型号', '代码', '数量', '单位', '生产日期', '材料有效期', '图纸号', '备注']
-    const rows = selectedLabels.map((d, i) => [
-      i + 1, d.serial, d.kind === 'box' ? '箱' : '托', d.pn, d.name, d.desc, d.code, d.qty, d.unit, d.prodDate, d.validDate, d.drawing, d.remarkText ?? '',
+    if (activeLabels.length === 0) return
+    const head = ['序号', '箱/托号', '类型', '物料编码', '物料名称', '规格型号', '代码', '数量', '单位', '生产日期', '材料有效期', '图纸号', '批次号', '备注']
+    const rows = activeLabels.map((d, i) => [
+      i + 1, d.serial, d.kind === 'box' ? '箱' : '托', d.pn, d.name, d.desc, d.code, d.qty, d.unit, d.prodDate, d.validDate, d.drawing, d.batchNo ?? '', d.remarkText ?? '',
     ])
     const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
@@ -193,7 +228,7 @@ export default function App() {
     a.download = `批次清单-${formatInputDate(today())}.csv`
     a.click()
     URL.revokeObjectURL(url)
-  }, [selectedLabels])
+  }, [activeLabels])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -209,10 +244,24 @@ export default function App() {
       <div className="app no-print">
         <aside className="col col-left">
           <div className="panel-head">
-            <h2>TCL 中环 标签生成器</h2>
-            <button className="ghost" onClick={() => setShowSettings((v) => !v)}>
-              {showSettings ? '返回' : '设置'}
-            </button>
+            <h2>{imported.length > 0 ? '送货单导入 · 一道新能源' : 'TCL 中环 标签生成器'}</h2>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button className="ghost" onClick={() => fileRef.current?.click()} title="上传 HZERO 送货单批量导入表">导入送货单</button>
+              <button className="ghost" onClick={() => { setShowSettings((v) => !v) }}>
+                {showSettings ? '返回' : '设置'}
+              </button>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".xlsx,.xls"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void handleImportFile(f)
+                e.target.value = ''
+              }}
+            />
           </div>
           {showSettings ? (
             <SettingsPanel
@@ -239,13 +288,13 @@ export default function App() {
 
         <main className="col col-center">
           <LabelPreview
-            labels={selectedLabels}
-            total={labelDataList.length}
+            labels={activeLabels}
+            total={activeLabels.length}
             onPrint={handlePrint}
             onGenerate={handleGenerate}
             onExportCsv={handleExportCsv}
             pickedCount={picked.size}
-            toast={toast}
+            toast={toast || importNote}
           />
         </main>
 
@@ -270,7 +319,7 @@ export default function App() {
 
       {/* 打印根：屏幕上隐藏，打印时按 150×120 一页一张 */}
       <div className="print-root">
-        <LabelPreview labels={selectedLabels} total={labelDataList.length} printOnly />
+        <LabelPreview labels={activeLabels} total={activeLabels.length} printOnly />
       </div>
     </>
   )

@@ -62,6 +62,28 @@
   line-height: 1;
 }
 
+
+/* ---- 一道新能源页眉（两行纯文字，无图形 logo） ---- */
+.label-header.das-header {
+  gap: 0.3mm;
+  padding: 0 2mm;
+}
+
+.label-header.das-header .das-line1 {
+  font-family: "SimHei", "Microsoft YaHei", sans-serif;
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 0.2mm;
+  line-height: 1.05;
+}
+
+.label-header.das-header .das-line2 {
+  font-family: "Arial Narrow", Arial, sans-serif;
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 0.4mm;
+  line-height: 1.05;
+}
 /* ---- 单元格 ---- */
 .label-cell {
   border-right: 0.339mm solid #000;

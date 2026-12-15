@@ -8,8 +8,15 @@
 
 import { useMemo, useState } from 'react'
 import { SerialLabel } from '../templates/box'
+import { DasLabel } from '../templates/das'
 import { PalletBarcodeLabel } from '../templates/palletBarcode'
 import type { LabelData } from '../templates/types'
+
+/** 按品牌选模板：一道用 DasLabel（多批次号、无图纸号），其余用 TCL 版 */
+function LabelView({ data }: { data: LabelData }) {
+  if (data.brand === 'das') return <DasLabel data={data} />
+  return <SerialLabel data={data} />
+}
 
 export interface LabelPreviewProps {
   labels: LabelData[]
@@ -48,8 +55,8 @@ export default function LabelPreview({
     }
     const items = visible.map((data, index) => (
       <div key={`${data.serial}-${index}`} className="preview-item">
-        <SerialLabel data={data} />
-        {data.remarkVariant === 'glass' && (
+        <LabelView data={data} />
+        {data.brand !== 'das' && data.remarkVariant === 'glass' && (
           <div style={{ marginTop: 6 }}>
             <PalletBarcodeLabel serial={data.serial} />
           </div>
