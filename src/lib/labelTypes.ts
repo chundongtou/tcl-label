@@ -1,7 +1,8 @@
 /**
- * 一道新能源 · 硅胶 7 种标签类型（来源：一道标签0808.xlsx）
+ * TCL 中环 · 硅胶 7 种标签类型（中环模板）。
  *
  * 产品只有硅胶，其它材料（玻璃/边框/焊带/胶膜/接线盒/绝缘/锡膏）全部移出。
+ * 物料编码是中环的 PN（A04800012084 / A04000001995 / A04000001996）。
  *
  * 每种类型决定默认物料、数量、第 10 行是「箱号」还是「托盘号」。
  * A/B 组分托盘标签的整托数量可修改（qtyEditable）。
@@ -19,7 +20,7 @@ export type LabelTypeId =
 export interface LabelTypeDef {
   id: LabelTypeId
   name: string
-  /** 物料编码 */
+  /** 物料编码（中环） */
   pn: string
   /** 物料名称 */
   materialName: string
@@ -35,46 +36,50 @@ export interface LabelTypeDef {
   qtyEditable: boolean
 }
 
+const DRUM_DESC = '硅胶/--/41/4h/桶装/白/290KG/SMG533-K/白云'
+const A_DESC = '硅胶/灌封胶A胶/12KG/桶'
+const B_DESC = '硅胶/灌封胶B胶/2KG/桶'
+
 export const LABEL_TYPES: LabelTypeDef[] = [
   {
     id: 'drum-body',
     name: '大桶胶桶身标签',
-    pn: '24001069',
-    materialName: '硅胶–密封胶',
-    desc: '白云_SMG533_270KG/桶_0_白',
+    pn: 'A04800012084',
+    materialName: '硅胶',
+    desc: DRUM_DESC,
     unit: 'KG',
-    qty: '270',
-    serialKind: 'pallet',
+    qty: '290',
+    serialKind: 'box',
     qtyEditable: false,
   },
   {
     id: 'a-body',
     name: 'A组分桶身标签',
-    pn: '24002052',
-    materialName: '硅胶–灌封胶',
-    desc: '白云_SKF323,A胶_12KG/桶_0_白',
+    pn: 'A04000001995',
+    materialName: '硅胶',
+    desc: A_DESC,
     unit: 'KG',
     qty: '12',
-    serialKind: 'pallet',
+    serialKind: 'box',
     qtyEditable: false,
   },
   {
     id: 'b-body',
     name: 'B组分桶身标签',
-    pn: '24002053',
-    materialName: '硅胶–灌封胶',
-    desc: '白云_SKF323,B胶_2KG/桶_0_透明',
+    pn: 'A04000001996',
+    materialName: '硅胶',
+    desc: B_DESC,
     unit: 'KG',
     qty: '2',
-    serialKind: 'pallet',
+    serialKind: 'box',
     qtyEditable: false,
   },
   {
     id: 'b-box',
     name: 'B组分箱标签',
-    pn: '24002053',
-    materialName: '硅胶–灌封胶',
-    desc: '白云_SKF323,B胶_2KG/桶_0_透明',
+    pn: 'A04000001996',
+    materialName: '硅胶',
+    desc: B_DESC,
     unit: 'KG',
     qty: '12',
     serialKind: 'box',
@@ -83,20 +88,20 @@ export const LABEL_TYPES: LabelTypeDef[] = [
   {
     id: 'drum-pallet',
     name: '大桶胶托盘标签（两桶一托）',
-    pn: '24001069',
-    materialName: '硅胶–密封胶',
-    desc: '白云_SMG533_270KG/桶_0_白',
+    pn: 'A04800012084',
+    materialName: '硅胶',
+    desc: DRUM_DESC,
     unit: 'KG',
-    qty: '540',
+    qty: '580',
     serialKind: 'pallet',
     qtyEditable: false,
   },
   {
     id: 'a-pallet',
     name: 'A组分托盘标签',
-    pn: '24002052',
-    materialName: '硅胶–灌封胶',
-    desc: '白云_SKF323,A胶_12KG/桶_0_白',
+    pn: 'A04000001995',
+    materialName: '硅胶',
+    desc: A_DESC,
     unit: 'KG',
     qty: '12',
     serialKind: 'pallet',
@@ -105,9 +110,9 @@ export const LABEL_TYPES: LabelTypeDef[] = [
   {
     id: 'b-pallet',
     name: 'B组分托盘标签',
-    pn: '24002053',
-    materialName: '硅胶–灌封胶',
-    desc: '白云_SKF323,B胶_2KG/桶_0_透明',
+    pn: 'A04000001996',
+    materialName: '硅胶',
+    desc: B_DESC,
     unit: 'KG',
     qty: '12',
     serialKind: 'pallet',
@@ -123,20 +128,19 @@ export function findLabelType(id: LabelTypeId): LabelTypeDef | undefined {
   return LABEL_TYPE_MAP[id]
 }
 
-/** 物料编码 → 该物料默认的桶身标签类型 */
+/** 中环物料编码 → 该物料默认的桶身标签类型 */
 export function typeByMaterial(pn: string): LabelTypeId | undefined {
-  if (pn === '24001069') return 'drum-body'
-  if (pn === '24002052') return 'a-body'
-  if (pn === '24002053') return 'b-body'
+  if (pn === 'A04800012084') return 'drum-body'
+  if (pn === 'A04000001995') return 'a-body'
+  if (pn === 'A04000001996') return 'b-body'
   return undefined
 }
 
-/** 物料编码 → 该物料默认的托盘标签类型 */
+/** 中环物料编码 → 该物料默认的托盘标签类型 */
 export function palletTypeByMaterial(pn: string): LabelTypeId | undefined {
-  if (pn === '24001069') return 'drum-pallet'
-  if (pn === '24002052') return 'a-pallet'
-  if (pn === '24002052/24002053' || pn === '24002053/24002052') return 'a-pallet'
-  if (pn === '24002053') return 'b-pallet'
+  if (pn === 'A04800012084') return 'drum-pallet'
+  if (pn === 'A04000001995') return 'a-pallet'
+  if (pn === 'A04000001996') return 'b-pallet'
   return undefined
 }
 

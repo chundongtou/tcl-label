@@ -190,7 +190,14 @@ export function parseDeliveryWorkbook(buffer: ArrayBuffer): ParsedDelivery {
   return { rows, issues, total: rows.length }
 }
 
-/** 行 → LabelData（箱标签或托标签） */
+/** 一道客户物料编码 → 中环物料（标签上印中环的 PN / 名称 / 规格） */
+const CN_MAP: Record<string, { pn: string; name: string; desc: string; unit: string }> = {
+  '24001069': { pn: 'A04800012084', name: '硅胶', desc: '硅胶/--/41/4h/桶装/白/290KG/SMG533-K/白云', unit: 'KG' },
+  '24002052': { pn: 'A04000001995', name: '硅胶', desc: '硅胶/灌封胶A胶/12KG/桶', unit: 'KG' },
+  '24002053': { pn: 'A04000001996', name: '硅胶', desc: '硅胶/灌封胶B胶/2KG/桶', unit: 'KG' },
+}
+
+/** 行 → LabelData（箱标签或托标签），标签模板按中环出 */
 function rowToLabelData(
   row: DeliveryRow,
   kind: 'box' | 'pallet',
@@ -199,13 +206,13 @@ function rowToLabelData(
   qrTemplate: string,
   labelType?: LabelTypeId,
 ): LabelData {
-  const material = findDasMaterial(row.pn)
-  const pn = row.pn
-  const name = normalizeDasName(row.materialName) || material?.name || ''
-  const desc = material?.desc ?? ''
-  const unit = material?.unit ?? 'KG'
-  const code = material?.code ?? 'CO00022158'
-  const maker = '本产品由一道公司授权生产'
+  const mapped = CN_MAP[row.pn]
+  const pn = mapped?.pn ?? row.pn
+  const name = mapped?.name ?? normalizeDasName(row.materialName)
+  const desc = mapped?.desc ?? ''
+  const unit = mapped?.unit ?? 'KG'
+  const code = '102018'
+  const maker = '本产品由TCL中环公司授权生产'
 
   // 二维码：默认 {PN};{BATCH};{PRODDATE};{QTY};{UNIT};{BOXNO}
   const qrPayload = qrTemplate
@@ -218,7 +225,7 @@ function rowToLabelData(
 
   return {
     kind,
-    brand: 'das',
+    brand: 'tcl',
     labelType,
     pn,
     name,
@@ -260,7 +267,8 @@ export function buildDeliveryLabels(rows: DeliveryRow[], options: BuildLabelsOpt
 
   for (const row of rows) {
     if (!row.boxNo || !row.pn) continue
-    labels.push(rowToLabelData(row, 'box', row.boxNo, row.packageQty, qrTemplate, typeByMaterial(row.pn)))
+    const boxPn = CN_MAP[row.pn]?.pn ?? row.pn
+    labels.push(rowToLabelData(row, 'box', row.boxNo, row.packageQty, qrTemplate, typeByMaterial(boxPn)))
   }
 
   if (includePallet) {
@@ -275,7 +283,8 @@ export function buildDeliveryLabels(rows: DeliveryRow[], options: BuildLabelsOpt
     for (const [palletCode, list] of groups) {
       const qty = list.reduce((sum, r) => sum + r.packageQty, 0)
       const first = list[0]
-      const palletType = palletTypeByMaterial(first.pn) ?? 'drum-pallet'
+      const palletPn = CN_MAP[first.pn]?.pn ?? first.pn
+      const palletType = palletTypeByMaterial(palletPn) ?? 'drum-pallet'
       labels.push(rowToLabelData(first, 'pallet', palletCode, qty, qrTemplate, palletType))
     }
   }

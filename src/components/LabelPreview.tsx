@@ -7,8 +7,15 @@
  */
 
 import { useMemo, useState } from 'react'
+import { SerialLabel } from '../templates/box'
 import { DasLabel } from '../templates/das'
 import type { LabelData } from '../templates/types'
+
+/** 按品牌选模板：默认中环（SerialLabel），仅 data.brand === 'das' 时用一道模板 */
+function LabelView({ data }: { data: LabelData }) {
+  if (data.brand === 'das') return <DasLabel data={data} />
+  return <SerialLabel data={data} />
+}
 
 export interface LabelPreviewProps {
   labels: LabelData[]
@@ -53,7 +60,7 @@ export default function LabelPreview({
           onClick={() => onSelect?.(id)}
           title={onSelect ? '点击编辑这张标签' : undefined}
         >
-          <DasLabel data={data} />
+          <LabelView data={data} />
         </div>
       )
     })

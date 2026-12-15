@@ -71,17 +71,17 @@ describe('送货单 → 一道标签', () => {
     expect(labels.filter((l) => l.kind === 'pallet')).toHaveLength(2)
   })
 
-  it('箱标签字段映射正确', () => {
+  it('箱标签字段映射正确（中环模板）', () => {
     const box = labels.find((l) => l.serial === '002969BY00250719T1077')!
-    expect(box.brand).toBe('das')
-    expect(box.pn).toBe('24001069')
-    expect(box.name).toBe('硅胶–密封胶')       // 下划线 → 全角连接符
+    expect(box.brand).toBe('tcl')
+    expect(box.pn).toBe('A04800012084')
+    expect(box.name).toBe('硅胶')
     expect(box.batchNo).toBe('002969BY0025081301')
     expect(box.qty).toBe('270')
     expect(box.unit).toBe('KG')
-    expect(box.code).toBe('CO00022158')
-    expect(box.maker).toBe('本产品由一道公司授权生产')
-    expect(box.desc).toBe('白云_SMG533_270KG/桶_0_白')
+    expect(box.code).toBe('102018')
+    expect(box.maker).toBe('本产品由TCL中环公司授权生产')
+    expect(box.desc).toBe('硅胶/--/41/4h/桶装/白/290KG/SMG533-K/白云')
   })
 
   it('托标签数量 = 该托各箱数量之和', () => {
@@ -91,7 +91,7 @@ describe('送货单 → 一道标签', () => {
 
   it('二维码内容包含物料编码、批次、日期、箱号', () => {
     const box = labels.find((l) => l.serial === '002969BY00250719T1077')!
-    expect(box.qrPayload).toContain('24001069')
+    expect(box.qrPayload).toContain('A04800012084')
     expect(box.qrPayload).toContain('002969BY0025081301')
     expect(box.qrPayload).toContain('2025/7/19')
     expect(box.qrPayload).toContain('002969BY00250719T1077')

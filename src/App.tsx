@@ -1,5 +1,5 @@
 /**
- * 一道新能源 · 硅胶标签生成器（7 种标签）
+ * TCL 中环 · 硅胶标签生成器（7 种标签）
  *
  * 布局：左 生成参数 / 中 全部标签竖列（点击选中）/ 右 选中标签编辑
  *
@@ -14,7 +14,7 @@ import LabelPreview, { labelId } from './components/LabelPreview'
 import LabelEditor from './components/LabelEditor'
 import { LABEL_TYPES, LABEL_TYPE_MAP, defaultLabelForType, type LabelTypeId } from './lib/labelTypes'
 import { parseDeliveryWorkbook, buildDeliveryLabels } from './lib/deliveryImport'
-import { formatDisplayDate, today } from './lib/dateRules'
+import { addMonths, formatDisplayDate, today } from './lib/dateRules'
 import type { LabelData } from './templates/types'
 
 const LABELS_STORAGE_KEY = 'das-labels:v2'
@@ -80,8 +80,8 @@ export default function App() {
     const seed = baseSerial.trim() || 'DL0001'
     const todayText = formatDisplayDate(today())
     const batchDefault = ''
-    const maker = '本产品由一道公司授权生产'
-    const code = 'CO00022158'
+    const maker = '本产品由TCL中环公司授权生产'
+    const code = '102018'
 
     const next: LabelData[] = Array.from({ length: n }, (_, i) => {
       const serial = bumpSerial(seed, i)
@@ -91,7 +91,7 @@ export default function App() {
         .join(';')
       return {
         kind: base.kind,
-        brand: 'das',
+        brand: 'tcl',
         labelType: typeId,
         pn: base.pn,
         name: base.name,
@@ -102,7 +102,7 @@ export default function App() {
         qty,
         unit: base.unit,
         prodDate: todayText,
-        validDate: '',
+        validDate: formatDisplayDate(addMonths(today(), 9)),
         serial,
         barcodeValue: serial,
         drawing: '',
@@ -199,7 +199,7 @@ export default function App() {
       <div className="app no-print">
         <aside className="col col-left">
           <div className="panel-head">
-            <h2>一道新能源 · 硅胶标签</h2>
+            <h2>TCL 中环 · 硅胶标签</h2>
             <button className="ghost" onClick={() => fileRef.current?.click()}>导入送货单</button>
             <input
               ref={fileRef}
