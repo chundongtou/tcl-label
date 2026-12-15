@@ -24,6 +24,10 @@ export interface LabelData {
   validDate: string
   /** 箱号 / 托号 */
   serial: string
+  /** 条码内容（可单独编辑，默认 = serial） */
+  barcodeValue?: string
+  /** 标签类型（一道 7 种之一） */
+  labelType?: string
   /** 图纸号 */
   drawing: string
   /** 批次号（一道新能源模板用） */

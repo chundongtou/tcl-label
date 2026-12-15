@@ -1,256 +1,206 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import LabelForm, { type FormState, DEFAULT_FORM, formToNumbering } from './components/LabelForm'
-import LabelPreview from './components/LabelPreview'
-import BatchPanel from './components/BatchPanel'
-import SettingsPanel from './components/SettingsPanel'
-import { buildRange, buildBoxToPalletMap, toYYMMDD } from './lib/numbering'
-import { computeValidity, formatDisplayDate, formatInputDate, today } from './lib/dateRules'
-import { buildQrPayload, type QrValues } from './lib/qrPayload'
-import { findMaterial } from './lib/materials'
-import { parseDeliveryWorkbook, buildDeliveryLabels, type DeliveryIssue } from './lib/deliveryImport'
-import {
-  ensureVersion,
-  loadBatches,
-  loadMaterials,
-  loadSettings,
-  saveBatches,
-  saveMaterials,
-  saveSettings,
-  type AppSettings,
-  type BatchItem,
-} from './lib/storage'
+/**
+ * 一道新能源 · 硅胶标签生成器（7 种标签）
+ *
+ * 布局：左 生成参数 / 中 全部标签竖列（点击选中）/ 右 选中标签编辑
+ *
+ * 数据来源两条路：
+ *   1. 送货单批量导入（HZERO 送货单新版批量导入 xlsx）
+ *   2. 左侧选标签类型 + 张数 生成
+ * 生成后都能逐张编辑（含二维码、条码内容）。
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import LabelPreview, { labelId } from './components/LabelPreview'
+import LabelEditor from './components/LabelEditor'
+import { LABEL_TYPES, LABEL_TYPE_MAP, defaultLabelForType, type LabelTypeId } from './lib/labelTypes'
+import { parseDeliveryWorkbook, buildDeliveryLabels } from './lib/deliveryImport'
+import { formatDisplayDate, today } from './lib/dateRules'
 import type { LabelData } from './templates/types'
-import type { Material } from './lib/materials'
+
+const LABELS_STORAGE_KEY = 'das-labels:v2'
+
+/** 末段数字递增：`...T1077` → `...T1078`（多张批量生成用） */
+function bumpSerial(base: string, offset: number): string {
+  const text = (base || '').trim()
+  if (offset === 0) return text
+  const m = text.match(/^(.*?)(\d+)$/)
+  if (!m) return `${text}${offset}`
+  const [, prefix, num] = m
+  const next = String(Number(num) + offset).padStart(num.length, '0')
+  return prefix + next
+}
+
+function loadSavedLabels(): LabelData[] {
+  try {
+    const raw = localStorage.getItem(LABELS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 export default function App() {
-  const [materials, setMaterials] = useState<Material[]>([])
-  const [settings, setSettings] = useState<AppSettings | null>(null)
-  const [form, setForm] = useState<FormState>(DEFAULT_FORM)
-  const [batches, setBatches] = useState<BatchItem[]>([])
-  const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [showSettings, setShowSettings] = useState(false)
+  const [labels, setLabels] = useState<LabelData[]>([])
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  const [typeId, setTypeId] = useState<LabelTypeId>('drum-body')
+  const [count, setCount] = useState(1)
+  const [baseSerial, setBaseSerial] = useState('')
   const [toast, setToast] = useState('')
-  const [imported, setImported] = useState<LabelData[]>([])
-  const [importNote, setImportNote] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  // 首次加载：读 localStorage
+  // 首次加载：恢复上次标签
   useEffect(() => {
-    ensureVersion()
-    const m = loadMaterials()
-    const s = loadSettings()
-    setMaterials(m)
-    setSettings(s)
-    setBatches(loadBatches())
-    setForm((prev) => ({ ...prev, materialId: m[0]?.id ?? prev.materialId }))
-  }, [])
-
-  const persistMaterials = useCallback((next: Material[]) => {
-    setMaterials(next)
-    saveMaterials(next)
-  }, [])
-
-  const persistSettings = useCallback((next: AppSettings) => {
-    setSettings(next)
-    saveSettings(next)
-  }, [])
-
-  const material = useMemo(
-    () => (materials.length ? findMaterial(materials, form.materialId) ?? materials[0] : undefined),
-    [materials, form.materialId],
-  )
-
-  // ---- 派生：编号 ----
-  const numberingBase = useMemo(() => formToNumbering(form, settings?.separator ?? ''), [form, settings?.separator])
-
-  const range = useMemo(() => {
-    if (!settings) return { ok: false, values: [] as string[], issues: [{ field: 'seq' as const, message: '加载中' }] }
-    return buildRange(
-      { ...numberingBase, kind: form.kind },
-      form.startSeq,
-      form.count,
-    )
-  }, [numberingBase, form.kind, form.startSeq, form.count, settings])
-
-  // ---- 派生：有效期 ----
-  const validity = useMemo(
-    () => computeValidity(form.prodDate, form.warrantyMonths, settings?.validityUnit ?? 'month', form.validityOverride || null),
-    [form.prodDate, form.warrantyMonths, form.validityOverride, settings?.validityUnit],
-  )
-
-  // ---- 派生：二维码 ----
-  const firstSerial = range.ok && range.values.length > 0 ? range.values[0] : ''
-  const qtyNum = Number(form.qty) || 0
-  const totalQty = qtyNum * form.count
-
-  const qrPayload = useMemo(() => {
-    if (!settings) return ''
-    const qrValues: QrValues = {
-      PN: form.pn,
-      BASE: `${form.base}${form.line}`,
-      LINE: form.line,
-      YYMMDD: (() => { try { return toYYMMDD(form.prodDate) } catch { return '' } })(),
-      QTY: totalQty,
-      UNIT: form.unit,
-      BOX_TOTAL: form.count,
-      BOX_NO: firstSerial,
-      QTY_PER_BOX: qtyNum,
+    const saved = loadSavedLabels()
+    if (saved.length > 0) {
+      setLabels(saved)
+      setSelectedIndex(0)
     }
-    return buildQrPayload(qrValues, settings.qr)
-  }, [settings, form.pn, form.base, form.line, form.prodDate, totalQty, form.unit, form.count, firstSerial, qtyNum])
+  }, [])
 
-  // ---- 派生：箱-托映射 ----
-  const boxPalletMap = useMemo(() => {
-    if (form.kind !== 'box' || form.perPallet < 1) return []
-    return buildBoxToPalletMap(
-      numberingBase,
-      form.startSeq,
-      form.count,
-      form.perPallet,
-    )
-  }, [numberingBase, form.kind, form.startSeq, form.count, form.perPallet])
-
-  // ---- 组装每张标签的数据 ----
-  const labelDataList: LabelData[] = useMemo(() => {
-    if (!range.ok) return []
-    return range.values.map((serial) => ({
-      kind: form.kind,
-      pn: form.pn,
-      name: form.name,
-      desc: form.desc,
-      maker: form.maker || '本产品由TCL中环公司授权生产',
-      code: form.code,
-      qty: form.qty,
-      unit: form.unit,
-      prodDate: formatDisplayDate(form.prodDate),
-      validDate: validity.display,
-      serial,
-      drawing: form.drawingNo,
-      remarkVariant: material?.remarkVariant ?? 'none',
-      remarkChecked: form.remarkChecked,
-      filmModel: form.filmModel,
-      glazeModel: form.glazeModel,
-      remarkText: form.remarkText,
-      qrPayload,
-    }))
-  }, [range, form, validity.display, material, qrPayload])
-
-  const selectedLabels = useMemo(
-    () => (picked.size > 0 ? labelDataList.filter((l) => picked.has(l.serial)) : labelDataList),
-    [labelDataList, picked],
-  )
-
-  /** 导入的送货单标签优先于手动表单；清空则回到手动模式 */
-  const activeLabels = imported.length > 0 ? imported : selectedLabels
-
-  const handleImportFile = useCallback(async (file: File) => {
+  // 标签变化时落盘
+  useEffect(() => {
     try {
-      const buffer = await file.arrayBuffer()
-      const parsed = parseDeliveryWorkbook(buffer)
-      const notes: string[] = []
-      if (parsed.issues.length > 0) {
-        notes.push(...parsed.issues.slice(0, 8).map((i) => `第 ${i.rowNumber} 行 ${i.field}：${i.message}`))
-        if (parsed.issues.length > 8) notes.push(`……另有 ${parsed.issues.length - 8} 条` )
-      }
-      if (parsed.rows.length === 0) {
-        setImportNote(notes.join('；') || '没有解析到数据行')
-        setImported([])
-        return
-      }
-      const { labels } = buildDeliveryLabels(parsed.rows, { includePallet: true })
-      const boxCount = labels.filter((l) => l.kind === 'box').length
-      const palletCount = labels.filter((l) => l.kind === 'pallet').length
-      setImported(labels)
-      setImportNote(
-        `已导入 ${parsed.rows.length} 行 → ${boxCount} 张箱标签 + ${palletCount} 张托标签` +
-        (notes.length ? `；注意：${notes.join('；')}` : ''),
-      )
-      setToast(`已导入 ${labels.length} 张标签`)
-    } catch (err) {
-      setImportNote('解析失败：' + (err as Error).message)
-    }
-  }, [])
-
-  // ---- 动作 ----
-  const handleGenerate = useCallback(() => {
-    if (activeLabels.length === 0) {
-      setToast('没有可加入批次的标签')
-      return
-    }
-    const next: BatchItem[] = activeLabels.map((d, i) => ({
-      id: `${Date.now()}-${i}-${d.serial}`,
-      createdAt: new Date().toISOString(),
-      serial: d.serial,
-      kind: d.kind,
-      materialId: form.materialId,
-      materialType: d.name || material?.type || '',
-      pn: d.pn,
-      name: d.name,
-      desc: d.desc,
-      code: d.code,
-      qty: d.qty,
-      unit: d.unit,
-      productionDate: d.prodDate || formatInputDate(form.prodDate),
-      validityDate: d.validDate,
-      drawingNo: d.drawing,
-      remark: d.remarkText ?? form.remarkText,
-      remarkVariant: d.remarkVariant,
-      remarkChecked: d.remarkChecked ?? form.remarkChecked,
-      filmModel: d.filmModel ?? form.filmModel,
-      glazeModel: d.glazeModel ?? form.glazeModel,
-    }))
-    const merged = [...next, ...batches].slice(0, 500)
-    setBatches(merged)
-    saveBatches(merged)
-    setPicked(new Set(next.map((n) => n.serial)))
-    setToast(`已加入 ${next.length} 张到批次列表`)
-  }, [activeLabels, form, material, batches])
-
-  const handlePrint = useCallback(() => {
-    if (activeLabels.length === 0) {
-      setToast('没有可打印的标签')
-      return
-    }
-    window.print()
-  }, [activeLabels.length])
-
-  const handleExportCsv = useCallback(() => {
-    if (activeLabels.length === 0) return
-    const head = ['序号', '箱/托号', '类型', '物料编码', '物料名称', '规格型号', '代码', '数量', '单位', '生产日期', '材料有效期', '图纸号', '批次号', '备注']
-    const rows = activeLabels.map((d, i) => [
-      i + 1, d.serial, d.kind === 'box' ? '箱' : '托', d.pn, d.name, d.desc, d.code, d.qty, d.unit, d.prodDate, d.validDate, d.drawing, d.batchNo ?? '', d.remarkText ?? '',
-    ])
-    const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `批次清单-${formatInputDate(today())}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-  }, [activeLabels])
+      localStorage.setItem(LABELS_STORAGE_KEY, JSON.stringify(labels.slice(0, 500)))
+    } catch { /* quota 满了就算了 */ }
+  }, [labels])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
     window.setTimeout(() => setToast(''), 2600)
   }, [])
 
-  if (!settings) {
-    return <div className="empty">加载中…</div>
-  }
+  const typeDef = LABEL_TYPE_MAP[typeId]
+
+  /** 按当前类型生成 N 张标签 */
+  const handleGenerate = useCallback(() => {
+    const base = defaultLabelForType(typeId)
+    const n = Math.max(1, Math.min(999, Math.floor(count) || 1))
+    const seed = baseSerial.trim() || 'DL0001'
+    const todayText = formatDisplayDate(today())
+    const batchDefault = ''
+    const maker = '本产品由一道公司授权生产'
+    const code = 'CO00022158'
+
+    const next: LabelData[] = Array.from({ length: n }, (_, i) => {
+      const serial = bumpSerial(seed, i)
+      const qty = i === 0 ? base.qty : base.qty
+      const qrPayload = [base.pn, batchDefault, todayText, `${qty}${base.unit}`, serial]
+        .filter(Boolean)
+        .join(';')
+      return {
+        kind: base.kind,
+        brand: 'das',
+        labelType: typeId,
+        pn: base.pn,
+        name: base.name,
+        desc: base.desc,
+        batchNo: batchDefault,
+        maker,
+        code,
+        qty,
+        unit: base.unit,
+        prodDate: todayText,
+        validDate: '',
+        serial,
+        barcodeValue: serial,
+        drawing: '',
+        remarkVariant: 'none',
+        remarkChecked: [],
+        remarkText: '',
+        qrPayload,
+      }
+    })
+    setLabels(next)
+    setSelectedIndex(0)
+    showToast(`已生成 ${n} 张「${typeDef.name}」`)
+  }, [typeId, count, baseSerial, typeDef, showToast])
+
+  /** 上传 HZERO 送货单批量导入表 */
+  const handleImportFile = useCallback(async (file: File) => {
+    try {
+      const buffer = await file.arrayBuffer()
+      const parsed = parseDeliveryWorkbook(buffer)
+      if (parsed.rows.length === 0) {
+        showToast(parsed.issues.length ? `解析失败：${parsed.issues[0].message}` : '没有解析到数据行')
+        return
+      }
+      const { labels: imported } = buildDeliveryLabels(parsed.rows, { includePallet: true })
+      setLabels(imported)
+      setSelectedIndex(0)
+      const boxCount = imported.filter((l) => l.kind === 'box').length
+      const palletCount = imported.filter((l) => l.kind === 'pallet').length
+      const issueNote = parsed.issues.length ? `；${parsed.issues.length} 条提示` : ''
+      showToast(`已导入 ${parsed.rows.length} 行 → ${boxCount} 张箱/桶标签 + ${palletCount} 张托盘标签${issueNote}`)
+    } catch (err) {
+      showToast('解析失败：' + (err as Error).message)
+    }
+  }, [showToast])
+
+  const selectedLabel = selectedIndex !== null ? labels[selectedIndex] : null
+  const selectedId = selectedLabel ? labelId(selectedLabel, selectedIndex as number) : null
+
+  const handleSelect = useCallback((id: string) => {
+    const idx = labels.findIndex((l, i) => labelId(l, i) === id)
+    if (idx >= 0) setSelectedIndex(idx)
+  }, [labels])
+
+  const handleChange = useCallback((patch: Partial<LabelData>) => {
+    if (selectedIndex === null) return
+    setLabels((prev) => prev.map((l, i) => (i === selectedIndex ? { ...l, ...patch } : l)))
+  }, [selectedIndex])
+
+  const handleDelete = useCallback(() => {
+    if (selectedIndex === null) return
+    setLabels((prev) => prev.filter((_, i) => i !== selectedIndex))
+    setSelectedIndex((prev) => {
+      if (prev === null) return null
+      const nextIndex = Math.min(prev, Math.max(0, labels.length - 2))
+      return nextIndex
+    })
+  }, [selectedIndex, labels.length])
+
+  const handleDuplicate = useCallback(() => {
+    if (selectedIndex === null) return
+    setLabels((prev) => {
+      const copy = { ...prev[selectedIndex] }
+      const next = [...prev]
+      next.splice(selectedIndex + 1, 0, copy)
+      return next
+    })
+    setSelectedIndex(selectedIndex + 1)
+  }, [selectedIndex])
+
+  const handlePrint = useCallback(() => {
+    if (labels.length === 0) return
+    window.print()
+  }, [labels.length])
+
+  const handleExportCsv = useCallback(() => {
+    if (labels.length === 0) return
+    const head = ['序号', '类型', '物料编码', '物料名称', '规格型号', '批次号', '代码', '数量', '单位', '生产日期', '材料有效期', '箱/托号', '条码内容', '二维码内容', '备注']
+    const rows = labels.map((d, i) => [
+      i + 1, d.labelType ?? '', d.pn, d.name, d.desc, d.batchNo ?? '', d.code, d.qty, d.unit,
+      d.prodDate, d.validDate, d.serial, d.barcodeValue ?? d.serial, d.qrPayload, d.remarkText ?? '',
+    ])
+    const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `标签清单-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }, [labels])
 
   return (
     <>
       <div className="app no-print">
         <aside className="col col-left">
           <div className="panel-head">
-            <h2>{imported.length > 0 ? '送货单导入 · 一道新能源' : 'TCL 中环 标签生成器'}</h2>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button className="ghost" onClick={() => fileRef.current?.click()} title="上传 HZERO 送货单批量导入表">导入送货单</button>
-              <button className="ghost" onClick={() => { setShowSettings((v) => !v) }}>
-                {showSettings ? '返回' : '设置'}
-              </button>
-            </div>
+            <h2>一道新能源 · 硅胶标签</h2>
+            <button className="ghost" onClick={() => fileRef.current?.click()}>导入送货单</button>
             <input
               ref={fileRef}
               type="file"
@@ -263,63 +213,107 @@ export default function App() {
               }}
             />
           </div>
-          {showSettings ? (
-            <SettingsPanel
-              settings={settings}
-              materials={materials}
-              onSettings={persistSettings}
-              onMaterials={persistMaterials}
-              onToast={showToast}
-            />
-          ) : (
-            <LabelForm
-              form={form}
-              setForm={setForm}
-              materials={materials}
-              material={material}
-              numbering={numberingBase}
-              range={range}
-              validity={validity}
-              boxPalletMap={boxPalletMap}
-              qrPayload={qrPayload}
-            />
-          )}
+
+          <div className="panel-body">
+            <div className="group">
+              <div className="group-title">标签类型</div>
+              <div className="field">
+                <select value={typeId} onChange={(e) => setTypeId(e.target.value as LabelTypeId)}>
+                  {LABEL_TYPES.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+                </select>
+                <div className="hint">
+                  {typeDef.pn} · {typeDef.materialName} · {typeDef.qty}{typeDef.unit}
+                </div>
+                <div className="hint">{typeDef.desc}</div>
+              </div>
+            </div>
+
+            <div className="group">
+              <div className="group-title">生成</div>
+              <div className="row2">
+                <div className="field">
+                  <label>张数</label>
+                  <input
+                    type="number" min={1} max={999} value={count}
+                    onChange={(e) => setCount(Math.max(1, Number(e.target.value) || 1))}
+                  />
+                </div>
+                <div className="field">
+                  <label>起始编号</label>
+                  <input
+                    value={baseSerial}
+                    onChange={(e) => setBaseSerial(e.target.value)}
+                    placeholder="留空 = DL0001"
+                  />
+                </div>
+              </div>
+              <div className="hint">多张时末段数字自动递增；生成后每张仍可单独改。</div>
+              <div className="btn-row" style={{ marginTop: 10 }}>
+                <button className="primary" onClick={handleGenerate}>生成标签</button>
+                <button onClick={() => fileRef.current?.click()}>导入送货单</button>
+              </div>
+              {typeDef.qtyEditable && (
+                <div className="hint warn" style={{ marginTop: 8 }}>
+                  整托数量可修改：生成后在右侧「数量 Quantity」里改（默认 {typeDef.qty}{typeDef.unit}）
+                </div>
+              )}
+            </div>
+
+            <div className="group">
+              <div className="group-title">当前批次</div>
+              <div className="hint">共 {labels.length} 张。</div>
+              {labels.length > 0 && (
+                <div className="btn-row" style={{ marginTop: 8 }}>
+                  <button
+                    onClick={() => {
+                      if (window.confirm('清空当前所有标签？')) {
+                        setLabels([])
+                        setSelectedIndex(null)
+                      }
+                    }}
+                  >
+                    清空
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </aside>
 
         <main className="col col-center">
           <LabelPreview
-            labels={activeLabels}
-            total={activeLabels.length}
+            labels={labels}
+            selectedId={selectedId}
+            onSelect={handleSelect}
             onPrint={handlePrint}
-            onGenerate={handleGenerate}
             onExportCsv={handleExportCsv}
-            pickedCount={picked.size}
-            toast={toast || importNote}
+            toast={toast}
           />
         </main>
 
         <aside className="col col-right">
-          <BatchPanel
-            batches={batches}
-            picked={picked}
-            onPick={setPicked}
-            onDelete={(id) => {
-              const next = batches.filter((b) => b.id !== id)
-              setBatches(next)
-              saveBatches(next)
-            }}
-            onClear={() => {
-              setBatches([])
-              saveBatches([])
-              setPicked(new Set())
-            }}
-          />
+          {selectedLabel && selectedIndex !== null ? (
+            <LabelEditor
+              label={selectedLabel}
+              index={selectedIndex}
+              onChange={handleChange}
+              onDelete={handleDelete}
+              onDuplicate={handleDuplicate}
+            />
+          ) : (
+            <div className="empty">
+              还没有选中标签<br />
+              点中间任意一张即可编辑（含二维码、条码）
+            </div>
+          )}
         </aside>
       </div>
 
       {/* 打印根：屏幕上隐藏，打印时按 150×120 一页一张 */}
       <div className="print-root">
-        <LabelPreview labels={activeLabels} total={activeLabels.length} printOnly />
+        <LabelPreview labels={labels} printOnly />
       </div>
     </>
   )

@@ -21,6 +21,7 @@
 
 import * as XLSX from 'xlsx'
 import { DAS_MATERIALS, findDasMaterial, normalizeDasName } from './brands'
+import { typeByMaterial, palletTypeByMaterial, type LabelTypeId } from './labelTypes'
 import { formatDisplayDate } from './dateRules'
 import type { LabelData } from '../templates/types'
 
@@ -196,6 +197,7 @@ function rowToLabelData(
   serial: string,
   qty: number,
   qrTemplate: string,
+  labelType?: LabelTypeId,
 ): LabelData {
   const material = findDasMaterial(row.pn)
   const pn = row.pn
@@ -217,6 +219,7 @@ function rowToLabelData(
   return {
     kind,
     brand: 'das',
+    labelType,
     pn,
     name,
     desc,
@@ -227,6 +230,7 @@ function rowToLabelData(
     prodDate: row.prodDate,
     validDate: row.validDate,
     serial,
+    barcodeValue: serial,
     batchNo: row.batchNo,
     drawing: '',
     remarkVariant: 'none',
@@ -256,7 +260,7 @@ export function buildDeliveryLabels(rows: DeliveryRow[], options: BuildLabelsOpt
 
   for (const row of rows) {
     if (!row.boxNo || !row.pn) continue
-    labels.push(rowToLabelData(row, 'box', row.boxNo, row.packageQty, qrTemplate))
+    labels.push(rowToLabelData(row, 'box', row.boxNo, row.packageQty, qrTemplate, typeByMaterial(row.pn)))
   }
 
   if (includePallet) {
@@ -271,7 +275,8 @@ export function buildDeliveryLabels(rows: DeliveryRow[], options: BuildLabelsOpt
     for (const [palletCode, list] of groups) {
       const qty = list.reduce((sum, r) => sum + r.packageQty, 0)
       const first = list[0]
-      labels.push(rowToLabelData(first, 'pallet', palletCode, qty, qrTemplate))
+      const palletType = palletTypeByMaterial(first.pn) ?? 'drum-pallet'
+      labels.push(rowToLabelData(first, 'pallet', palletCode, qty, qrTemplate, palletType))
     }
   }
 

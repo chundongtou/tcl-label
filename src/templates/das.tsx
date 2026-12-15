@@ -93,9 +93,9 @@ export function DasLabel({ data }: { data: LabelData }) {
           {data.validDate}
         </div>
 
-        {/* 10 箱号 / 托盘号 + 条码 */}
+        {/* 10 箱号 / 托盘号 + 条码（条码内容可单独改） */}
         <FieldCell zh={serialField.zh} en={serialField.en} row={10} />
-        <BarcodeCell value={data.serial} row={10} />
+        <BarcodeCell value={data.barcodeValue ?? data.serial} row={10} />
 
         {/* 11 备注 */}
         <FieldCell zh={F.remark.zh} en={F.remark.en} row={11} />

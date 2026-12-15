@@ -1,78 +1,63 @@
 /**
- * 中部预览 —— 屏幕上看缩放后的 1:1 效果，打印时输出精确尺寸。
+ * 中部预览 —— 全部标签竖列，选中任意一张可在右侧编辑。
  *
  * 两处用途：
- *   1. 界面里：<LabelPreview labels onPrint onGenerate ... />（带工具条、可缩放）
- *   2. 打印根：<LabelPreview labels printOnly />（只出标签，不带任何外壳）
+ *   1. 界面里：带工具条、缩放、点击选中
+ *   2. 打印根：只出标签，不带任何外壳
  */
 
 import { useMemo, useState } from 'react'
-import { SerialLabel } from '../templates/box'
 import { DasLabel } from '../templates/das'
-import { PalletBarcodeLabel } from '../templates/palletBarcode'
 import type { LabelData } from '../templates/types'
-
-/** 按品牌选模板：一道用 DasLabel（多批次号、无图纸号），其余用 TCL 版 */
-function LabelView({ data }: { data: LabelData }) {
-  if (data.brand === 'das') return <DasLabel data={data} />
-  return <SerialLabel data={data} />
-}
 
 export interface LabelPreviewProps {
   labels: LabelData[]
-  total: number
+  /** 当前选中的标签 id */
+  selectedId?: string | null
+  onSelect?: (id: string) => void
   /** 只渲染标签本身（打印用） */
   printOnly?: boolean
   onPrint?: () => void
-  onGenerate?: () => void
   onExportCsv?: () => void
-  pickedCount?: number
   toast?: string
 }
 
 const ZOOMS = [0.5, 0.65, 0.8, 1] as const
 
-/** 屏幕预览最多画这么多张；打印根则渲染全部。 */
-const PREVIEW_LIMIT = 8
+/** 给标签生成稳定 id：serial 可能重复（托标签），所以带序号 */
+export function labelId(label: LabelData, index: number): string {
+  return `${label.labelType ?? label.kind}:${label.serial}:${index}`
+}
 
 export default function LabelPreview({
-  labels, total, printOnly, onPrint, onGenerate, onExportCsv, pickedCount = 0, toast,
+  labels, selectedId, onSelect, printOnly, onPrint, onExportCsv, toast,
 }: LabelPreviewProps) {
   const [zoom, setZoom] = useState<number>(0.65)
-
-  // 打印根渲染全部；屏幕预览只渲染前 PREVIEW_LIMIT 张，
-  // 否则 200 张时每个标签都要跑一次 JsBarcode + 二维码，耗时翻倍。
-  const visible = printOnly ? labels : labels.slice(0, PREVIEW_LIMIT)
 
   const body = useMemo(() => {
     if (labels.length === 0) {
       return (
         <div className="empty">
-          还没有可预览的标签<br />
-          左侧填完参数、编号通过校验后自动出现在这里
+          还没有标签<br />
+          左侧选标签类型生成，或上传送货单批量导入
         </div>
       )
     }
-    const items = visible.map((data, index) => (
-      <div key={`${data.serial}-${index}`} className="preview-item">
-        <LabelView data={data} />
-        {data.brand !== 'das' && data.remarkVariant === 'glass' && (
-          <div style={{ marginTop: 6 }}>
-            <PalletBarcodeLabel serial={data.serial} />
-          </div>
-        )}
-      </div>
-    ))
-    const rest = labels.length - visible.length
-    if (rest > 0 && !printOnly) {
-      items.push(
-        <div key="__more" className="hint" style={{ textAlign: 'center', padding: '8px 0' }}>
-          预览只画前 {visible.length} 张；另有 {rest} 张在打印时会全部输出
-        </div>,
+    return labels.map((data, index) => {
+      const id = labelId(data, index)
+      const selected = selectedId === id
+      return (
+        <div
+          key={id}
+          className={`preview-item${selected ? ' selected' : ''}`}
+          onClick={() => onSelect?.(id)}
+          title={onSelect ? '点击编辑这张标签' : undefined}
+        >
+          <DasLabel data={data} />
+        </div>
       )
-    }
-    return items
-  }, [labels, visible, printOnly])
+    })
+  }, [labels, selectedId, onSelect])
 
   if (printOnly) {
     return <>{body}</>
@@ -82,7 +67,7 @@ export default function LabelPreview({
     <>
       <div className="preview-bar">
         <span style={{ fontSize: 12.5, color: 'var(--c-muted)' }}>
-          共 {total} 张{labels.length !== total ? `（选中 ${labels.length}）` : ''}
+          共 {labels.length} 张{onSelect && labels.length > 0 ? ' · 点击某张可编辑' : ''}
         </span>
         <div className="spacer" />
         <div className="seg" style={{ maxWidth: 220 }}>
@@ -90,11 +75,6 @@ export default function LabelPreview({
             <button key={z} className={zoom === z ? 'on' : ''} onClick={() => setZoom(z)}>{Math.round(z * 100)}%</button>
           ))}
         </div>
-        {onGenerate && (
-          <button onClick={onGenerate} disabled={labels.length === 0}>
-            加入批次
-          </button>
-        )}
         {onExportCsv && (
           <button onClick={onExportCsv} disabled={labels.length === 0}>
             导出清单
@@ -102,7 +82,7 @@ export default function LabelPreview({
         )}
         {onPrint && (
           <button className="primary" onClick={onPrint} disabled={labels.length === 0}>
-            打印 {pickedCount > 0 ? `(选中 ${pickedCount})` : ''}
+            打印
           </button>
         )}
       </div>

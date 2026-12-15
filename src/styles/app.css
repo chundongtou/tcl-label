@@ -218,6 +218,21 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .preview-item {
   box-shadow: 0 2px 12px rgba(0, 0, 0, .14);
   background: #fff;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color .12s;
+  /* 全部竖列展示时，屏幕外的标签跳过渲染，滚动到附近才算 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 460px;
+}
+
+.preview-item:hover {
+  outline-color: rgba(230, 0, 18, .35);
+}
+
+.preview-item.selected {
+  outline-color: var(--c-brand);
 }
 
 .preview-caption {
