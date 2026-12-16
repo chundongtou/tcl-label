@@ -17,6 +17,8 @@ export interface BarcodeOptions {
   margin?: number
   fontSize?: number
   textMargin?: number
+  /** 是否由 JsBarcode 画人眼可读文字（标签里文字单独画，避免随 SVG 拉伸变形） */
+  displayValue?: boolean
 }
 
 const DEFAULTS: Required<BarcodeOptions> = {
@@ -25,6 +27,7 @@ const DEFAULTS: Required<BarcodeOptions> = {
   margin: 8,
   fontSize: 14,
   textMargin: 2,
+  displayValue: true,
 }
 
 /** 渲染到已有 SVG 元素（浏览器）。返回是否成功。 */
@@ -42,7 +45,6 @@ export function renderBarcodeSvg(
   try {
     JsBarcode(svg, text, {
       format: 'CODE128',
-      displayValue: true,
       ...DEFAULTS,
       ...options,
       valid: (valid: boolean) => {

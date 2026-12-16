@@ -36,7 +36,7 @@ export const BRANDS: Record<BrandId, BrandDef> = {
     logoSvg: true,
     hasBatchNo: false,
     hasDrawingNo: true,
-    makerDefault: '本产品由TCL中环公司授权生产',
+    makerDefault: '广州白云科技有限公司',
     codeDefault: '',
   },
   das: {

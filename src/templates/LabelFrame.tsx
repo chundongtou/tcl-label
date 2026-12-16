@@ -81,16 +81,15 @@ export function QrCell({ payload, lastRow }: { payload: string; lastRow?: boolea
   )
 }
 
-/** 条码：JsBarcode 渲染到 SVG，人眼可读由 displayValue 负责 */
+/** 条码：JsBarcode 只画条纹，人眼可读文字单独画（避免 SVG 横向拉伸时把字拉变形） */
 export function BarcodeCell({ value, row, lastRow }: { value: string; row: number; lastRow?: boolean }) {
   const ref = useRef<SVGSVGElement>(null)
   useEffect(() => {
     renderBarcodeSvg(ref.current, value, {
       width: 2,
       height: 70,
-      fontSize: 12,
       margin: 4,
-      textMargin: 1,
+      displayValue: false,
     })
   }, [value])
 
@@ -99,7 +98,8 @@ export function BarcodeCell({ value, row, lastRow }: { value: string; row: numbe
       className={`label-cell label-barcode col-last${lastRow ? ' row-last' : ''}`}
       style={{ gridRow: row, gridColumn: '2 / span 3' }}
     >
-      <svg ref={ref} />
+      <svg ref={ref} preserveAspectRatio="none" />
+      <div className="barcode-text">{value}</div>
     </div>
   )
 }

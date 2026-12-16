@@ -85,7 +85,7 @@ export const COPY = {
   brandTop: '中环',
   brandTopEn: 'TCL',
   brandSub: 'TCL SOLAR',
-  manufacturerDefault: '本产品由TCL中环公司授权生产',
+  manufacturerDefault: '广州白云科技有限公司',
   fields: {
     pn: { zh: '物料编码', en: 'Part Number' },
     name: { zh: '物料名称', en: 'Part Name' },

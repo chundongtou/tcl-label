@@ -80,7 +80,7 @@ describe('送货单 → 一道标签', () => {
     expect(box.qty).toBe('270')
     expect(box.unit).toBe('KG')
     expect(box.code).toBe('102018')
-    expect(box.maker).toBe('本产品由TCL中环公司授权生产')
+    expect(box.maker).toBe('广州白云科技有限公司')
     expect(box.desc).toBe('硅胶/--/41/4h/桶装/白/290KG/SMG533-K/白云')
   })
 

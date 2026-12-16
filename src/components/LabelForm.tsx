@@ -46,7 +46,7 @@ export const DEFAULT_FORM: FormState = {
   pn: 'A04800012084',
   name: '硅胶',
   desc: '硅胶/--/41/4h/桶装/白/290KG/SMG533-K/白云',
-  maker: '本产品由TCL中环公司授权生产',
+  maker: '广州白云科技有限公司',
   code: '102018',
   qty: '290',
   unit: 'KG',
@@ -195,7 +195,7 @@ export default function LabelForm({
 
         <div className="field">
           <label>生产商 Manufactre</label>
-          <input value={form.maker} onChange={(e) => set('maker', e.target.value)} placeholder="本产品由TCL中环公司授权生产" />
+          <input value={form.maker} onChange={(e) => set('maker', e.target.value)} placeholder="广州白云科技有限公司" />
         </div>
 
         <div className="field">

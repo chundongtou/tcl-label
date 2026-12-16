@@ -212,7 +212,7 @@ function rowToLabelData(
   const desc = mapped?.desc ?? ''
   const unit = mapped?.unit ?? 'KG'
   const code = '102018'
-  const maker = '本产品由TCL中环公司授权生产'
+  const maker = '广州白云科技有限公司'
 
   // 二维码：默认 {PN};{BATCH};{PRODDATE};{QTY};{UNIT};{BOXNO}
   const qrPayload = qrTemplate
