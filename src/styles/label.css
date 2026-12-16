@@ -11,20 +11,20 @@
 
 .label-scale {
   /* 把 162.6×137.46 的设计稿压进 150×120 纸面（非等比） */
-  transform: scale(0.922509, 0.873017);
+  transform: scale(0.922509, 0.837755);
   transform-origin: top left;
   width: 162.6mm;
-  height: 137.46mm;
+  height: 143.24mm;
 }
 
 .label {
   width: 162.6mm;
-  height: 137.46mm;
+  height: 143.24mm;
   display: grid;
   /* 4 列：字段名 49.5 ｜ 值左半 27.52 ｜ 值右半 32.22 ｜ 二维码列 53.36
      合计 162.6。第 7、8 行用满 4 列；其余行值占 2-3 列合并。 */
   grid-template-columns: 49.5mm 27.52mm 32.22mm 53.36mm;
-  grid-template-rows: 21.55mm repeat(10, 11.56mm);
+  grid-template-rows: 21.55mm 11.56mm 11.56mm 11.56mm 11.56mm 11.56mm 11.56mm 11.56mm 17.34mm 11.56mm 11.56mm;
   box-sizing: border-box;
   border: 0.339mm solid #000;
   background: #fff;
@@ -197,13 +197,13 @@
 
 .label-barcode svg {
   width: 80%;
-  height: 7.6mm;
+  height: 11.5mm;
   display: block;
 }
 
 .label-barcode .barcode-text {
   font-family: "Arial Narrow", "Arial", sans-serif;
-  font-size: 8pt;
+  font-size: 11pt;
   line-height: 1;
   white-space: nowrap;
   /* 条码下方数字拉开间距，避免挤成一坨看不清 */

@@ -14,7 +14,7 @@ export const PT_PER_MM = 72 / 25.4
 /** 模板设计尺寸（PDF 外框实测） */
 export const DESIGN = {
   width: 162.6,
-  height: 137.46,
+  height: 143.24,
 } as const
 
 /** 成品尺寸（任务书硬约束，@page 也用这组） */
