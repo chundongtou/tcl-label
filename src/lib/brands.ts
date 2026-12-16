@@ -36,7 +36,7 @@ export const BRANDS: Record<BrandId, BrandDef> = {
     logoSvg: true,
     hasBatchNo: false,
     hasDrawingNo: true,
-    makerDefault: '广州白云科技有限公司',
+    makerDefault: '广州白云科技股份有限公司',
     codeDefault: '',
   },
   das: {

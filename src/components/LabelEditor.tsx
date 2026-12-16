@@ -55,11 +55,6 @@ export default function LabelEditor({ label, index, onChange, onDelete, onDuplic
           </div>
 
           <div className="field">
-            <label>生产商 Manufactre</label>
-            <input value={label.maker} onChange={(e) => set('maker', e.target.value)} />
-          </div>
-
-          <div className="field">
             <label>代码 Code</label>
             <input value={label.code} onChange={(e) => set('code', e.target.value)} />
           </div>

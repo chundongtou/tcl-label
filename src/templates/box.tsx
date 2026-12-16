@@ -35,9 +35,9 @@ export function SerialLabel({ data }: { data: LabelData }) {
         <FieldCell zh={COPY.fields.desc.zh} en={COPY.fields.desc.en} row={4} />
         <ValueCell row={4} col={2} span={2} className={`desc-value${descShrinkClass(data.desc)}`}>{data.desc}</ValueCell>
 
-        {/* 5 生产商 */}
+        {/* 5 生产商（固定模板：不读 data.maker，写死常量） */}
         <FieldCell zh={COPY.fields.maker.zh} en={COPY.fields.maker.en} row={5} />
-        <ValueCell row={5} col={2} span={3}>{data.maker}</ValueCell>
+        <ValueCell row={5} col={2} span={3}>{COPY.manufacturerDefault}</ValueCell>
 
         {/* 6 代码 */}
         <FieldCell zh={COPY.fields.code.zh} en={COPY.fields.code.en} row={6} />

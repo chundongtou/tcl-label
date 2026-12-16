@@ -80,7 +80,7 @@ export default function App() {
     const seed = baseSerial.trim() || 'DL0001'
     const todayText = formatDisplayDate(today())
     const batchDefault = ''
-    const maker = '广州白云科技有限公司'
+    const maker = '广州白云科技股份有限公司'
     const code = '102018'
 
     const next: LabelData[] = Array.from({ length: n }, (_, i) => {

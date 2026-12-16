@@ -15,6 +15,7 @@
 import { BarcodeCell, FieldCell, LabelGrid, LabelPage, QrCell, ValueCell } from './LabelFrame'
 import { descShrinkClass, type LabelData } from './types'
 import { RemarkCell } from './RemarkCell'
+import { COPY } from '../lib/template-spec'
 
 const F = {
   pn: { zh: '物料编码', en: 'Part Number' },
@@ -69,9 +70,9 @@ export function DasLabel({ data }: { data: LabelData }) {
         <FieldCell zh={F.batchNo.zh} en={F.batchNo.en} row={5} />
         <ValueCell row={5} col={2} span={3}>{data.batchNo ?? ''}</ValueCell>
 
-        {/* 6 生产商 */}
+        {/* 6 生产商（固定模板：不读 data.maker，写死常量） */}
         <FieldCell zh={F.maker.zh} en={F.maker.en} row={6} />
-        <ValueCell row={6} col={2} span={3}>{data.maker}</ValueCell>
+        <ValueCell row={6} col={2} span={3}>{COPY.manufacturerDefault}</ValueCell>
 
         {/* 7 代码 */}
         <FieldCell zh={F.code.zh} en={F.code.en} row={7} />
