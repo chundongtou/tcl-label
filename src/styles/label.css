@@ -206,6 +206,9 @@
   font-size: 8pt;
   line-height: 1;
   white-space: nowrap;
+  /* 条码下方数字拉开间距，避免挤成一坨看不清 */
+  letter-spacing: 0.9mm;
+  text-indent: 0.9mm;
 }
 
 /* 备注区 */
