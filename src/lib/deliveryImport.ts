@@ -1,22 +1,30 @@
 /**
- * 送货单批量导入 —— 解析 HZERO（汉得）「送货单新版批量导入」xlsx。
+ * 送货单批量导入 —— 解析两种表:
+ *   A. HZERO（汉得）「送货单新版批量导入」xlsx（24 列）
+ *   B. 中环新版标签表格 xlsx/xlsm（13 列，带「二维码」列，见下）
  *
  * 实际表头（24 列，来自「送货单新版批量导入（巨合0815）.xlsx」）:
  *   线下送货单单号, 厂别, 运单号, 客户物料编码, 客户物料名称, 订单号, 订单行号,
  *   发货日期, 预计到货日期, 本次发货数量, 单包装数, 采购方行备注, 供应商批次号,
  *   供应商行备注, 生产日期, 有效期至, 箱号, 托盘码, 等级, 电流, 电压, 功率, 电阻率, 颜色
  *
+ * 新版中环标签表格（送货单新版批量导入.xlsm，带 VBA 宏自动出日期/箱号/二维码）:
+ *   线下送货单单号, 物料编码, 物料名称, 规格型号, 生产商, 代码, 数量, 单位,
+ *   供应商批次号, 生产日期, 有效期至, 箱号, 二维码
+ *   物料编码已是中环 PN（不走 CN_MAP）；规格型号 / 生产商 / 代码 / 单位 直接取列；
+ *   二维码列有内容就直接当二维码载荷用（没这一列才按模板拼）。
+ *
  * 映射（每行 = 一张箱标签）:
- *   物料编码 ← 客户物料编码
- *   物料名称 ← 客户物料名称（下划线 → 全角连接符）
+ *   物料编码 ← 客户物料编码（HZERO 表按 CN_MAP 映射）/ 物料编码（新表，原样）
+ *   物料名称 ← 客户物料名称（下划线 → 全角连接符）/ 物料名称
  *   批次号   ← 供应商批次号
- *   数量     ← 单包装数（每箱实际数量）
+ *   数量     ← 单包装数（每箱实际数量）/ 数量
  *   生产日期 ← 生产日期
  *   有效期   ← 有效期至（直接覆盖，不走质保计算）
  *   箱号     ← 箱号
- *   规格型号 / 单位 / 代码 ← 一道物料主数据（按物料编码查）
+ *   规格型号 / 单位 / 代码 ← 一道物料主数据（HZERO 表按物料编码查）/ 新表直接取列
  *
- * 托标签：按「托盘码」去重，每托一张，数量 = 该托各箱数量之和。
+ * 托标签：按「托盘码」去重，每托一张，数量 = 该托各箱数量之和（新表无托盘码列，不出托标签）。
  */
 
 import * as XLSX from 'xlsx'
@@ -25,13 +33,29 @@ import { typeByMaterial, palletTypeByMaterial, type LabelTypeId } from './labelT
 import { formatDisplayDate } from './dateRules'
 import type { LabelData } from '../templates/types'
 
-/** 表头别名（兼容不同厂区的导出） */
+/**
+ * 表头别名（兼容不同厂区的导出，也兼容「中环标签表格」新表）。
+ *
+ * 两套表头：
+ *   HZERO 送货单新版批量导入：客户物料编码 / 客户物料名称 / 单包装数 / 托盘码 …
+ *   中环标签表格（中环自己维护）：物料编码 / 物料名称 / 规格型号 / 生产商 / 代码 /
+ *     数量 / 单位 / 供应商批次号 / 生产日期 / 有效期至 / 箱号 / 二维码
+ * 同名列除外，新增列只在新表里出现，不会和 HZERO 表冲突。
+ */
 const COLUMN_ALIASES: Record<string, string> = {
   线下送货单单号: 'deliveryNo',
   厂别: 'factory',
   运单号: 'waybillNo',
   客户物料编码: 'pn',
   客户物料名称: 'materialName',
+  物料编码: 'pn',
+  物料名称: 'materialName',
+  规格型号: 'spec',
+  生产商: 'maker',
+  代码: 'materialCode',
+  数量: 'packageQty',
+  单位: 'unit',
+  二维码: 'qrPayload',
   订单号: 'poNo',
   订单行号: 'lineNo',
   发货日期: 'shipDate',
@@ -53,6 +77,16 @@ export interface DeliveryRow {
   factory: string
   pn: string
   materialName: string
+  /** 规格型号（新版中环表格） */
+  spec: string
+  /** 生产商（新版中环表格） */
+  maker: string
+  /** 代码（新版中环表格） */
+  materialCode: string
+  /** 单位（新版中环表格） */
+  unit: string
+  /** 二维码内容（新版中环表格；HZERO 表没有这一列） */
+  qrPayload: string
   poNo: string
   shipQty: number
   packageQty: number
@@ -125,7 +159,7 @@ export function parseDeliveryWorkbook(buffer: ArrayBuffer): ParsedDelivery {
 
   // 必需列
   const required: [string, string][] = [
-    ['pn', '客户物料编码'],
+    ['pn', '客户物料编码/物料编码'],
     ['batchNo', '供应商批次号'],
     ['boxNo', '箱号'],
     ['prodDate', '生产日期'],
@@ -156,6 +190,11 @@ export function parseDeliveryWorkbook(buffer: ArrayBuffer): ParsedDelivery {
       factory: get('factory'),
       pn: get('pn'),
       materialName: get('materialName'),
+      spec: get('spec'),
+      maker: get('maker'),
+      materialCode: get('materialCode'),
+      unit: get('unit'),
+      qrPayload: get('qrPayload'),
       poNo: get('poNo'),
       shipQty: parseNumber(get('shipQty')),
       packageQty: parseNumber(get('packageQty')),
@@ -209,19 +248,23 @@ function rowToLabelData(
   const mapped = CN_MAP[row.pn]
   const pn = mapped?.pn ?? row.pn
   const name = mapped?.name ?? normalizeDasName(row.materialName)
-  const desc = mapped?.desc ?? ''
-  const unit = mapped?.unit ?? 'KG'
-  const code = '102018'
-  const maker = '广州白云科技股份有限公司'
+  // 规格型号 / 单位 / 代码 / 生产商：新版中环表格自带这些列，旧 HZERO 表按物料主数据补
+  const desc = mapped?.desc ?? row.spec
+  const unit = mapped?.unit ?? (row.unit.trim() || 'KG')
+  const code = row.materialCode.trim() || '102018'
+  const maker = row.maker.trim() || '广州白云科技股份有限公司'
 
-  // 二维码：默认 {PN};{BATCH};{PRODDATE};{QTY};{UNIT};{BOXNO}
-  const qrPayload = qrTemplate
-    .replace('{PN}', pn)
-    .replace('{BATCH}', row.batchNo)
-    .replace('{PRODDATE}', row.prodDate)
-    .replace('{QTY}', String(qty))
-    .replace('{UNIT}', unit)
-    .replace('{BOXNO}', serial)
+  // 二维码：新版表格自带「二维码」列，原样用；没有这一列（HZERO 表）才按模板拼
+  //   默认模板 {PN};{BATCH};{PRODDATE};{QTY};{UNIT};{BOXNO}
+  const qrPayload = row.qrPayload.trim()
+    ? row.qrPayload.trim()
+    : qrTemplate
+        .replace('{PN}', pn)
+        .replace('{BATCH}', row.batchNo)
+        .replace('{PRODDATE}', row.prodDate)
+        .replace('{QTY}', String(qty))
+        .replace('{UNIT}', unit)
+        .replace('{BOXNO}', serial)
 
   return {
     kind,

@@ -4,7 +4,7 @@
  * 布局：左 生成参数 / 中 全部标签竖列（点击选中）/ 右 选中标签编辑
  *
  * 数据来源两条路：
- *   1. 送货单批量导入（HZERO 送货单新版批量导入 xlsx）
+ *   1. 送货单批量导入（HZERO「送货单新版批量导入」xlsx，或中环新版标签表格 xlsm/xlsx）
  *   2. 左侧选标签类型 + 张数 生成
  * 生成后都能逐张编辑（含二维码、条码内容）。
  */
@@ -117,7 +117,7 @@ export default function App() {
     showToast(`已生成 ${n} 张「${typeDef.name}」`)
   }, [typeId, count, baseSerial, typeDef, showToast])
 
-  /** 上传 HZERO 送货单批量导入表 */
+  /** 上传送货单：HZERO 表 或 中环新版标签表格（.xlsx / .xlsm） */
   const handleImportFile = useCallback(async (file: File) => {
     try {
       const buffer = await file.arrayBuffer()
@@ -132,7 +132,8 @@ export default function App() {
       const boxCount = imported.filter((l) => l.kind === 'box').length
       const palletCount = imported.filter((l) => l.kind === 'pallet').length
       const issueNote = parsed.issues.length ? `；${parsed.issues.length} 条提示` : ''
-      showToast(`已导入 ${parsed.rows.length} 行 → ${boxCount} 张箱/桶标签 + ${palletCount} 张托盘标签${issueNote}`)
+      const palletNote = palletCount > 0 ? ` + ${palletCount} 张托盘标签` : ''
+      showToast(`已导入 ${parsed.rows.length} 行 → ${boxCount} 张箱/桶标签${palletNote}${issueNote}`)
     } catch (err) {
       showToast('解析失败：' + (err as Error).message)
     }
@@ -204,7 +205,7 @@ export default function App() {
             <input
               ref={fileRef}
               type="file"
-              accept=".xlsx,.xls"
+              accept=".xlsx,.xlsm,.xls"
               style={{ display: 'none' }}
               onChange={(e) => {
                 const f = e.target.files?.[0]
