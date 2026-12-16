@@ -81,8 +81,14 @@ export function QrCell({ payload, lastRow }: { payload: string; lastRow?: boolea
   )
 }
 
-/** 条码：JsBarcode 只画条纹，人眼可读文字单独画（避免 SVG 横向拉伸时把字拉变形） */
-export function BarcodeCell({ value, row, lastRow }: { value: string; row: number; lastRow?: boolean }) {
+/** 条码：JsBarcode 只画条纹，人眼可读文字单独画（避免 SVG 横向拉伸时把字拉变形）。
+ *  inline=true 时不套 label-cell 栅格定位，由外层行容器控制布局（箱号整行加宽用）。 */
+export function BarcodeCell({ value, row, lastRow, inline }: {
+  value: string
+  row?: number
+  lastRow?: boolean
+  inline?: boolean
+}) {
   const ref = useRef<SVGSVGElement>(null)
   useEffect(() => {
     renderBarcodeSvg(ref.current, value, {
@@ -93,13 +99,23 @@ export function BarcodeCell({ value, row, lastRow }: { value: string; row: numbe
     })
   }, [value])
 
+  const content = (
+    <>
+      <svg ref={ref} preserveAspectRatio="none" />
+      <div className="barcode-text">{value}</div>
+    </>
+  )
+
+  if (inline) {
+    return <div className="barcode-main">{content}</div>
+  }
+
   return (
     <div
       className={`label-cell label-barcode col-last${lastRow ? ' row-last' : ''}`}
       style={{ gridRow: row, gridColumn: '2 / span 3' }}
     >
-      <svg ref={ref} preserveAspectRatio="none" />
-      <div className="barcode-text">{value}</div>
+      {content}
     </div>
   )
 }

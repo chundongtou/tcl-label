@@ -59,9 +59,17 @@ export function SerialLabel({ data }: { data: LabelData }) {
           {data.validDate}
         </div>
 
-        {/* 9 箱号 / 托盘号 + 条码 */}
-        <FieldCell zh={serialField.zh} en={serialField.en} row={9} />
-        <BarcodeCell value={data.serial} row={9} />
+        {/* 9 箱号 / 托盘号 + 条码（整行贯通：字段名缩成左侧小标签，条码铺满剩余宽度） */}
+        <div
+          className="label-cell label-serial-row col-last"
+          style={{ gridRow: 9, gridColumn: '1 / span 4' }}
+        >
+          <div className="serial-tag">
+            <span className="zh">{serialField.zh}</span>
+            <span className="en">{serialField.en}</span>
+          </div>
+          <BarcodeCell value={data.barcodeValue ?? data.serial} inline />
+        </div>
 
         {/* 10 图纸号 */}
         <FieldCell zh={COPY.fields.drawing.zh} en={COPY.fields.drawing.en} row={10} />
