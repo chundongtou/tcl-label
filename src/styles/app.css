@@ -314,3 +314,122 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .seg button.on, button.primary { background: var(--c-brand); color: #fff; }
   .preview-item { background: #fff; }
 }
+
+/* ================= 三页流程（发货录入 / 送货单表格 / 标签） ================= */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.shell .app {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  background: var(--c-panel);
+  border-bottom: 1px solid var(--c-line);
+  flex: 0 0 auto;
+}
+
+.tabs button { padding: 6px 12px; }
+.tabs button.on { background: var(--c-brand); border-color: var(--c-brand); color: #fff; }
+.tabs button.on:hover { color: #fff; }
+
+.page-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 28px;
+  background: var(--c-bg);
+}
+
+.card {
+  background: var(--c-panel);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.card-head h3 { margin: 0; font-size: 15px; }
+.card-head .hint { margin: 0; }
+
+.ship-toolbar { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 10px; }
+.ship-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+.ship-opt-label { font-weight: 600; }
+.ship-opt .radio { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.ship-opt .radio input { width: auto; }
+.ship-opt .hint { margin: 0; }
+
+.ship-table-wrap { overflow-x: auto; }
+
+.ship-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.ship-table th,
+.ship-table td {
+  border-bottom: 1px solid var(--c-line);
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ship-table th {
+  background: var(--c-bg);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.ship-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ship-table td.wrap { white-space: normal; word-break: break-all; min-width: 200px; }
+.ship-table td.qr { min-width: 320px; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+.ship-table td.strong { font-weight: 700; }
+.ship-table tbody tr:hover { background: #fbfbfc; }
+
+.ship-table input,
+.ship-table select {
+  padding: 4px 6px;
+  font-size: 12.5px;
+  min-width: 72px;
+}
+
+.sec-title { margin: 14px 0 6px; font-size: 13.5px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.sec-head h4 { margin: 0; font-size: 14px; }
+
+.issue-box {
+  border: 1px solid #f2c6c6;
+  background: #fff5f5;
+  color: var(--c-err);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  margin-bottom: 10px;
+  white-space: pre-wrap;
+}
+
+.labels-sec .preview-bar { border-top: 1px solid var(--c-line); border-radius: 6px; }
+.labels-sec .preview-stage { max-height: 70vh; }

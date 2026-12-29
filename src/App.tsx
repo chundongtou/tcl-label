@@ -1,23 +1,38 @@
 /**
- * TCL 中环 · 硅胶标签生成器（7 种标签）
+ * TCL 中环 · 硅胶标签生成器（7 种标签） + 发货录入 → 送货单 → 标签 三页流程
  *
- * 布局：左 生成参数 / 中 全部标签竖列（点击选中）/ 右 选中标签编辑
- *
- * 数据来源两条路：
- *   1. 送货单批量导入（HZERO「送货单新版批量导入」xlsx，或中环新版标签表格 xlsm/xlsx）
- *   2. 左侧选标签类型 + 张数 生成
- * 生成后都能逐张编辑（含二维码、条码内容）。
+ * 页签：
+ *   ① 发货录入   —— 选项式（单号 / 基地 / 物料编码 / 数量 / 批号），上次上传的数据预填
+ *   ② 送货单表格 —— 15 列送货单 + 独立的「托盘清单」工作表，可下载 xlsx
+ *   ③ 标签       —— 桶/箱标签 与 托盘标签 分开预览、分开打印
+ *   旧版（手动） —— 左侧选标签类型 + 张数 生成 / 导入送货单直接出标签
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import LabelPreview, { labelId } from './components/LabelPreview'
 import LabelEditor from './components/LabelEditor'
+import ShipEntryPage from './components/ShipEntryPage'
+import ShipTablePage from './components/ShipTablePage'
+import ShipLabelsPage from './components/ShipLabelsPage'
 import { LABEL_TYPES, LABEL_TYPE_MAP, defaultLabelForType, type LabelTypeId } from './lib/labelTypes'
 import { parseDeliveryWorkbook, buildDeliveryLabels } from './lib/deliveryImport'
 import { addMonths, formatDisplayDate, today } from './lib/dateRules'
+import {
+  buildShipment, loadShipDraft, saveShipDraft, loadLastUpload, saveLastUpload, newShipEntry,
+  type ShipEntry, type ShipmentResult, type DrumPerPallet,
+} from './lib/shipment'
 import type { LabelData } from './templates/types'
 
 const LABELS_STORAGE_KEY = 'das-labels:v2'
+
+type PageId = 'entry' | 'table' | 'labels' | 'manual'
+
+const PAGES: { id: PageId; label: string }[] = [
+  { id: 'entry', label: '① 发货录入' },
+  { id: 'table', label: '② 送货单表格' },
+  { id: 'labels', label: '③ 标签' },
+  { id: 'manual', label: '手动标签 / 导入送货单' },
+]
 
 /** 末段数字递增：`...T1077` → `...T1078`（多张批量生成用） */
 function bumpSerial(base: string, offset: number): string {
@@ -42,6 +57,9 @@ function loadSavedLabels(): LabelData[] {
 }
 
 export default function App() {
+  const [page, setPage] = useState<PageId>('entry')
+
+  // ---- 旧版（手动标签）状态 ----
   const [labels, setLabels] = useState<LabelData[]>([])
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const [typeId, setTypeId] = useState<LabelTypeId>('drum-body')
@@ -49,6 +67,18 @@ export default function App() {
   const [baseSerial, setBaseSerial] = useState('')
   const [toast, setToast] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  // ---- 三页流程状态 ----
+  const [entries, setEntries] = useState<ShipEntry[]>(() => {
+    const d = loadShipDraft()
+    return d && d.entries.length > 0 ? d.entries : [newShipEntry()]
+  })
+  const [drumPerPallet, setDrumPerPallet] = useState<DrumPerPallet>(() => loadShipDraft()?.drumPerPallet ?? 2)
+  const [lastUpload, setLastUpload] = useState<ShipEntry[] | null>(() => loadLastUpload())
+  const [shipResult, setShipResult] = useState<ShipmentResult | null>(null)
+
+  // 打印：printQueue = 这次要打印的标签（null = 用 labels）
+  const [printQueue, setPrintQueue] = useState<LabelData[] | null>(null)
 
   // 首次加载：恢复上次标签
   useEffect(() => {
@@ -65,6 +95,21 @@ export default function App() {
       localStorage.setItem(LABELS_STORAGE_KEY, JSON.stringify(labels.slice(0, 500)))
     } catch { /* quota 满了就算了 */ }
   }, [labels])
+
+  // 录入草稿落盘
+  useEffect(() => {
+    saveShipDraft({ entries, drumPerPallet })
+  }, [entries, drumPerPallet])
+
+  // 打印队列就绪 → 调浏览器打印 → 清空
+  useEffect(() => {
+    if (!printQueue) return
+    const t = window.setTimeout(() => {
+      window.print()
+      setPrintQueue(null)
+    }, 50)
+    return () => window.clearTimeout(t)
+  }, [printQueue])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -129,6 +174,16 @@ export default function App() {
       const { labels: imported } = buildDeliveryLabels(parsed.rows, { includePallet: true })
       setLabels(imported)
       setSelectedIndex(0)
+      // 记住这次上传的数据 → 第 1 页「用上次上传的数据预填」
+      const uploadEntries = parsed.rows.map((r) => newShipEntry({
+        deliveryNo: r.deliveryNo,
+        base: r.base || r.factory || '',
+        pn: r.pn,
+        qty: r.packageQty ? String(r.packageQty) : '',
+        batch: r.batchNo,
+      }))
+      setLastUpload(uploadEntries)
+      saveLastUpload(uploadEntries)
       const boxCount = imported.filter((l) => l.kind === 'box').length
       const palletCount = imported.filter((l) => l.kind === 'pallet').length
       const issueNote = parsed.issues.length ? `；${parsed.issues.length} 条提示` : ''
@@ -138,6 +193,31 @@ export default function App() {
       showToast('解析失败：' + (err as Error).message)
     }
   }, [showToast])
+
+  /** ① 发货录入 → 生成第二层表格 */
+  const handleShipGenerate = useCallback(() => {
+    const res = buildShipment(entries, { drumPerPallet })
+    setShipResult(res)
+    if (res.rows.length === 0) {
+      showToast(res.issues.length > 0 ? `还不能生成：${res.issues[0].message}` : '还没有填内容')
+      return
+    }
+    if (res.issues.length > 0) showToast(`有 ${res.issues.length} 行没生成，看表格页顶部提示`)
+    setPage('table')
+  }, [entries, drumPerPallet, showToast])
+
+  const handleUseLastUpload = useCallback(() => {
+    if (!lastUpload || lastUpload.length === 0) return
+    setEntries(lastUpload.map((e) => newShipEntry(e)))
+    showToast(`已用上次上传的数据预填 ${lastUpload.length} 行`)
+  }, [lastUpload, showToast])
+
+  const handlePrintGroup = useCallback((group: 'box' | 'pallet') => {
+    if (!shipResult) return
+    const list = group === 'box' ? shipResult.boxLabels : shipResult.palletLabels
+    if (list.length === 0) return
+    setPrintQueue(list)
+  }, [shipResult])
 
   const selectedLabel = selectedIndex !== null ? labels[selectedIndex] : null
   const selectedId = selectedLabel ? labelId(selectedLabel, selectedIndex as number) : null
@@ -175,8 +255,8 @@ export default function App() {
 
   const handlePrint = useCallback(() => {
     if (labels.length === 0) return
-    window.print()
-  }, [labels.length])
+    setPrintQueue(labels)
+  }, [labels])
 
   const handleExportCsv = useCallback(() => {
     if (labels.length === 0) return
@@ -195,126 +275,178 @@ export default function App() {
     URL.revokeObjectURL(url)
   }, [labels])
 
+  const noResult = (
+    <div className="page-body">
+      <div className="card">
+        <div className="hint">还没有生成表格，先到第 1 页录入。</div>
+        <div className="btn-row" style={{ marginTop: 10 }}>
+          <button className="primary" onClick={() => setPage('entry')}>去 ① 发货录入</button>
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <>
-      <div className="app no-print">
-        <aside className="col col-left">
-          <div className="panel-head">
-            <h2>TCL 中环 · 硅胶标签</h2>
-            <button className="ghost" onClick={() => fileRef.current?.click()}>导入送货单</button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xlsm,.xls"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) void handleImportFile(f)
-                e.target.value = ''
-              }}
-            />
-          </div>
+      <div className="shell no-print">
+        <div className="tabs">
+          {PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={page === p.id ? 'on' : ''}
+              onClick={() => setPage(p.id)}
+            >{p.label}</button>
+          ))}
+        </div>
 
-          <div className="panel-body">
-            <div className="group">
-              <div className="group-title">标签类型</div>
-              <div className="field">
-                <select value={typeId} onChange={(e) => setTypeId(e.target.value as LabelTypeId)}>
-                  {LABEL_TYPES.map((t) => (
-                    <option key={t.id} value={t.id}>{t.name}</option>
-                  ))}
-                </select>
-                <div className="hint">
-                  {typeDef.pn} · {typeDef.materialName} · {typeDef.qty}{typeDef.unit}
-                </div>
-                <div className="hint">{typeDef.desc}</div>
-              </div>
-            </div>
-
-            <div className="group">
-              <div className="group-title">生成</div>
-              <div className="row2">
-                <div className="field">
-                  <label>张数</label>
-                  <input
-                    type="number" min={1} max={999} value={count}
-                    onChange={(e) => setCount(Math.max(1, Number(e.target.value) || 1))}
-                  />
-                </div>
-                <div className="field">
-                  <label>起始编号</label>
-                  <input
-                    value={baseSerial}
-                    onChange={(e) => setBaseSerial(e.target.value)}
-                    placeholder="留空 = DL0001"
-                  />
-                </div>
-              </div>
-              <div className="hint">多张时末段数字自动递增；生成后每张仍可单独改。</div>
-              <div className="btn-row" style={{ marginTop: 10 }}>
-                <button className="primary" onClick={handleGenerate}>生成标签</button>
-                <button onClick={() => fileRef.current?.click()}>导入送货单</button>
-              </div>
-              {typeDef.qtyEditable && (
-                <div className="hint warn" style={{ marginTop: 8 }}>
-                  整托数量可修改：生成后在右侧「数量 Quantity」里改（默认 {typeDef.qty}{typeDef.unit}）
-                </div>
-              )}
-            </div>
-
-            <div className="group">
-              <div className="group-title">当前批次</div>
-              <div className="hint">共 {labels.length} 张。</div>
-              {labels.length > 0 && (
-                <div className="btn-row" style={{ marginTop: 8 }}>
-                  <button
-                    onClick={() => {
-                      if (window.confirm('清空当前所有标签？')) {
-                        setLabels([])
-                        setSelectedIndex(null)
-                      }
-                    }}
-                  >
-                    清空
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </aside>
-
-        <main className="col col-center">
-          <LabelPreview
-            labels={labels}
-            selectedId={selectedId}
-            onSelect={handleSelect}
-            onPrint={handlePrint}
-            onExportCsv={handleExportCsv}
-            toast={toast}
+        {page === 'entry' && (
+          <ShipEntryPage
+            entries={entries}
+            onChange={setEntries}
+            drumPerPallet={drumPerPallet}
+            onDrumChange={setDrumPerPallet}
+            lastUpload={lastUpload}
+            onUseLastUpload={handleUseLastUpload}
+            onGenerate={handleShipGenerate}
           />
-        </main>
+        )}
 
-        <aside className="col col-right">
-          {selectedLabel && selectedIndex !== null ? (
-            <LabelEditor
-              label={selectedLabel}
-              index={selectedIndex}
-              onChange={handleChange}
-              onDelete={handleDelete}
-              onDuplicate={handleDuplicate}
+        {page === 'table' && (shipResult
+          ? <ShipTablePage result={shipResult} onBack={() => setPage('entry')} onNext={() => setPage('labels')} />
+          : noResult)}
+
+        {page === 'labels' && (shipResult
+          ? (
+            <ShipLabelsPage
+              boxLabels={shipResult.boxLabels}
+              palletLabels={shipResult.palletLabels}
+              onBack={() => setPage('table')}
+              onPrintGroup={handlePrintGroup}
             />
-          ) : (
-            <div className="empty">
-              还没有选中标签<br />
-              点中间任意一张即可编辑（含二维码、条码）
-            </div>
-          )}
-        </aside>
+          )
+          : noResult)}
+
+        {page === 'manual' && (
+          <div className="app">
+            <aside className="col col-left">
+              <div className="panel-head">
+                <h2>TCL 中环 · 硅胶标签</h2>
+                <button className="ghost" onClick={() => fileRef.current?.click()}>导入送货单</button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".xlsx,.xlsm,.xls"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    if (f) void handleImportFile(f)
+                    e.target.value = ''
+                  }}
+                />
+              </div>
+
+              <div className="panel-body">
+                <div className="group">
+                  <div className="group-title">标签类型</div>
+                  <div className="field">
+                    <select value={typeId} onChange={(e) => setTypeId(e.target.value as LabelTypeId)}>
+                      {LABEL_TYPES.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))}
+                    </select>
+                    <div className="hint">
+                      {typeDef.pn} · {typeDef.materialName} · {typeDef.qty}{typeDef.unit}
+                    </div>
+                    <div className="hint">{typeDef.desc}</div>
+                  </div>
+                </div>
+
+                <div className="group">
+                  <div className="group-title">生成</div>
+                  <div className="row2">
+                    <div className="field">
+                      <label>张数</label>
+                      <input
+                        type="number" min={1} max={999} value={count}
+                        onChange={(e) => setCount(Math.max(1, Number(e.target.value) || 1))}
+                      />
+                    </div>
+                    <div className="field">
+                      <label>起始编号</label>
+                      <input
+                        value={baseSerial}
+                        onChange={(e) => setBaseSerial(e.target.value)}
+                        placeholder="留空 = DL0001"
+                      />
+                    </div>
+                  </div>
+                  <div className="hint">多张时末段数字自动递增；生成后每张仍可单独改。</div>
+                  <div className="btn-row" style={{ marginTop: 10 }}>
+                    <button className="primary" onClick={handleGenerate}>生成标签</button>
+                    <button onClick={() => fileRef.current?.click()}>导入送货单</button>
+                  </div>
+                  {typeDef.qtyEditable && (
+                    <div className="hint warn" style={{ marginTop: 8 }}>
+                      整托数量可修改：生成后在右侧「数量 Quantity」里改（默认 {typeDef.qty}{typeDef.unit}）
+                    </div>
+                  )}
+                </div>
+
+                <div className="group">
+                  <div className="group-title">当前批次</div>
+                  <div className="hint">共 {labels.length} 张。</div>
+                  {labels.length > 0 && (
+                    <div className="btn-row" style={{ marginTop: 8 }}>
+                      <button
+                        onClick={() => {
+                          if (window.confirm('清空当前所有标签？')) {
+                            setLabels([])
+                            setSelectedIndex(null)
+                          }
+                        }}
+                      >
+                        清空
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </aside>
+
+            <main className="col col-center">
+              <LabelPreview
+                labels={labels}
+                selectedId={selectedId}
+                onSelect={handleSelect}
+                onPrint={handlePrint}
+                onExportCsv={handleExportCsv}
+                toast={toast}
+              />
+            </main>
+
+            <aside className="col col-right">
+              {selectedLabel && selectedIndex !== null ? (
+                <LabelEditor
+                  label={selectedLabel}
+                  index={selectedIndex}
+                  onChange={handleChange}
+                  onDelete={handleDelete}
+                  onDuplicate={handleDuplicate}
+                />
+              ) : (
+                <div className="empty">
+                  还没有选中标签<br />
+                  点中间任意一张即可编辑（含二维码、条码）
+                </div>
+              )}
+            </aside>
+          </div>
+        )}
       </div>
 
       {/* 打印根：屏幕上隐藏，打印时按 150×120 一页一张 */}
       <div className="print-root">
-        <LabelPreview labels={labels} printOnly />
+        <LabelPreview labels={printQueue ?? labels} printOnly />
       </div>
     </>
   )

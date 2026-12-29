@@ -45,6 +45,7 @@ import type { LabelData } from '../templates/types'
 const COLUMN_ALIASES: Record<string, string> = {
   线下送货单单号: 'deliveryNo',
   厂别: 'factory',
+  基地: 'base',
   运单号: 'waybillNo',
   客户物料编码: 'pn',
   客户物料名称: 'materialName',
@@ -75,6 +76,8 @@ export interface DeliveryRow {
   rowNumber: number
   deliveryNo: string
   factory: string
+  /** 基地（新版中环表格 G 列，例 BYGZ003P） */
+  base: string
   pn: string
   materialName: string
   /** 规格型号（新版中环表格） */
@@ -188,6 +191,7 @@ export function parseDeliveryWorkbook(buffer: ArrayBuffer): ParsedDelivery {
       rowNumber: i + 1,
       deliveryNo: get('deliveryNo'),
       factory: get('factory'),
+      base: get('base'),
       pn: get('pn'),
       materialName: get('materialName'),
       spec: get('spec'),
