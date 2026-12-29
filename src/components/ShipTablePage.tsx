@@ -1,7 +1,7 @@
 /**
  * 第二页 · 送货单表格（第二层）
  *
- * 上：送货单（15 列，和 xlsm Sheet1 一致）
+ * 上：送货单（14 列 = xlsm Sheet1 去掉「总数」列）
  * 下：托盘清单（托盘号 / 批号 / 物料 / 桶数 / 数量 / 箱号范围）—— 托盘与桶分开列
  */
 
@@ -27,7 +27,7 @@ export default function ShipTablePage({ result, onBack, onNext }: ShipTablePageP
           <div className="step-badge">2</div>
           <div className="page-head-txt">
             <h2>送货单表格</h2>
-            <p className="sub">「送货单」15 列与 xlsm 一致；「托盘清单」单独一个工作表 —— 可直接下载上传</p>
+            <p className="sub">「送货单」14 列（不含总数）；「托盘清单」单独一个工作表 —— 可直接下载上传</p>
           </div>
         </header>
 
@@ -77,7 +77,6 @@ export default function ShipTablePage({ result, onBack, onNext }: ShipTablePageP
                     <td>{r.code}</td>
                     <td>{r.base}</td>
                     <td className="num">{r.qty}</td>
-                    <td className="num strong">{r.total ?? ''}</td>
                     <td>{r.unit}</td>
                     <td>{r.batch}</td>
                     <td>{r.prodDate}</td>

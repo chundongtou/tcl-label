@@ -382,7 +382,7 @@ describe('箱号流水（001…）与托盘流水（01…）两套独立编号',
 })
 
 describe('第二层导出 xlsx', () => {
-  it('两个工作表：送货单（15 列）+ 托盘清单', () => {
+  it('两个工作表：送货单（14 列，不含总数）+ 托盘清单', () => {
     const entries = [1, 2, 3].map(() => E({
       deliveryNo: '2510003118', base: 'BYGZ003P', pn: DRUM_PN, qty: '290', batch: 'G270109C3234',
     }))
@@ -392,11 +392,15 @@ describe('第二层导出 xlsx', () => {
 
     const s1 = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets['送货单'], { header: 1 })
     expect(s1[0]).toEqual([...SHIP_TABLE_HEADER])
+    expect(SHIP_TABLE_HEADER).toHaveLength(14)
+    expect([...SHIP_TABLE_HEADER]).not.toContain('总数')
     expect(s1).toHaveLength(4) // 表头 + 3 行
     expect((s1[1] as unknown[])[0]).toBe('2510003118')
     expect((s1[1] as unknown[])[7]).toBe(290)   // 数量
-    expect((s1[1] as unknown[])[8]).toBe(1)     // 总数
-    expect((s1[1] as unknown[])[13]).toBe('A04800003325BYGZ003P270109001')
+    expect((s1[1] as unknown[])[8]).toBe('KG')   // 单位（紧跟数量，中间没有总数）
+    expect((s1[1] as unknown[])[9]).toBe('G270109C3234')
+    expect((s1[1] as unknown[])[12]).toBe('A04800003325BYGZ003P270109001')  // 箱号
+    expect((s1[1] as unknown[])[13]).toBe('A04800003325;BYGZ003P;270109;290;1;A04800003325BYGZ003P270109001;290;')
 
     const s2 = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets['托盘清单'], { header: 1 })
     expect(s2[0]).toEqual([...PALLET_TABLE_HEADER])
