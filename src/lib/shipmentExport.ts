@@ -1,7 +1,7 @@
 /**
  * 第二层导出：一个 xlsx，两个工作表
  *   「送货单」  —— 14 列（xlsm Sheet1 去掉「总数」列；桶标签不需要总数）
- *   「托盘清单」—— 15 列，按《托盘标签批量导入.xlsm》模板：数量=该托桶数、总数=一托重量、箱号=托盘号、二维码同模板
+ *   「托盘清单」—— 15 列，按《托盘标签批量导入.xlsm》模板：数量=一托KG数、总数=一托桶数、箱号=托盘号、二维码同模板
  */
 
 import * as XLSX from 'xlsx'
@@ -27,7 +27,7 @@ export function shipRowToArray(r: ShipRow): (string | number)[] {
 export function palletToArray(p: ShipPallet): (string | number)[] {
   return [
     p.deliveryNo, p.pn, p.name, p.spec, p.maker, p.code, p.base,
-    p.buckets, p.qty, p.unit, p.batch, p.prodDate, p.validDate, p.palletNo, p.qr,
+    p.qty, p.buckets, p.unit, p.batch, p.prodDate, p.validDate, p.palletNo, p.qr,
   ]
 }
 

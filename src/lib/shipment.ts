@@ -6,7 +6,7 @@
  *   生产日期 = 批号里 6 位 YYMMDD（例 G261213C3234 → 2026/12/13）
  *   有效期   = 生产日期 + 9 个月
  *   箱号     = 物料编码 + 基地 + YYMMDD + 3 位流水（同一批号内 001,002,…）
- *   二维码   = 物料编码;基地;YYMMDD;数量;总数;箱号;数量;（托盘模板：数量=该托桶数、总数=一托重量KG、箱号=托盘号 01）
+ *   二维码   = 物料编码;基地;YYMMDD;数量;总数;箱号;数量;（托盘标签：数量=一托KG、总数=一托桶数、箱号=托盘号 01，与桶标签同口径）
  *
  * 托盘（新增）:
  *   密封胶：2 桶/托（580KG）或 4 桶/托（1160KG）—— 录入页单独选
@@ -229,11 +229,11 @@ export interface ShipPallet {
   batch: string
   base: string
   ymd: string
-  /** 数量 = 该托桶数（托盘模板的「数量」列） */
+  /** 总数 = 该托桶数（托盘模板的「总数」列：一托桶数） */
   buckets: number
-  /** 总数 = 一托实际重量 KG（桶数 × 每桶KG，托盘模板的「总数」列） */
+  /** 数量 = 一托实际重量 KG（托盘模板的「数量」列：一托KG数） */
   qty: number
-  /** 二维码 = 物料编码;基地;YYMMDD;数量(桶数);总数(重量);箱号(托盘号);数量(桶数); */
+  /** 二维码 = 物料编码;基地;YYMMDD;数量(一托KG);总数(一托桶数);箱号(托盘号);数量(一托KG); */
   qr: string
   boxFrom: string
   boxTo: string
@@ -398,7 +398,7 @@ export function buildShipment(
         ymd: first.ymd,
         buckets: curBuckets,
         qty: palQty,
-        qr: `${first.pn};${first.base};${first.ymd};${curBuckets};${palQty};${palletNo};${curBuckets};`,
+        qr: `${first.pn};${first.base};${first.ymd};${palQty};${curBuckets};${palletNo};${palQty};`,
         boxFrom: first.boxNo.slice(-3),
         boxTo: last.boxNo.slice(-3),
         boxCount: cur.length,
@@ -454,7 +454,7 @@ export function buildShipment(
     desc: p.spec,
     maker: p.maker,
     code: p.code,
-    qty: String(p.buckets),
+    qty: String(p.qty),
     unit: p.unit,
     prodDate: p.prodDate,
     validDate: p.validDate,

@@ -91,7 +91,7 @@ export default function ShipTablePage({ result, onBack, onNext }: ShipTablePageP
         </div>
 
         <div className="card pad0">
-          <div className="card-title">托盘清单 <span>按《托盘标签批量导入.xlsm》模板：数量=该托桶数、总数=一托重量、箱号=托盘号（01、02…）</span></div>
+          <div className="card-title">托盘清单 <span>按《托盘标签批量导入.xlsm》模板：数量=一托KG数、总数=一托桶数、箱号=托盘号（01、02…）</span></div>
           {pallets.length === 0
             ? <div className="empty-line">没有可算托的行（支胶不算托）。</div>
             : (
