@@ -17,30 +17,37 @@ export interface ShipLabelsPageProps {
 export default function ShipLabelsPage({ boxLabels, palletLabels, onBack, onPrintGroup }: ShipLabelsPageProps) {
   return (
     <div className="page-body">
-      <div className="card">
-        <div className="card-head">
-          <h3>③ 标签打印</h3>
-          <span className="hint">桶/箱标签 {boxLabels.length} 张 · 托盘标签 {palletLabels.length} 张（两组分开打印，打印请选「实际大小 / 100%」）</span>
-        </div>
-        <div className="btn-row" style={{ marginBottom: 10 }}>
-          <button onClick={onBack}>← 返回表格</button>
-        </div>
-      </div>
+      <div className="page-inner">
+        <header className="page-head">
+          <div className="step-badge">3</div>
+          <div className="page-head-txt">
+            <h2>标签打印</h2>
+            <p className="sub">桶/箱标签与托盘标签分开两块、各自打印；打印请选「实际大小 / 100%」</p>
+          </div>
+        </header>
 
-      <div className="card labels-sec">
-        <div className="sec-head">
-          <h4>桶 / 箱标签（{boxLabels.length} 张）</h4>
-          <button className="primary" onClick={() => onPrintGroup('box')} disabled={boxLabels.length === 0}>打印桶/箱标签</button>
+        <div className="action-bar">
+          <button type="button" onClick={onBack}>← 返回表格</button>
+          <div className="spacer" />
+          <span className="pill">桶/箱标签 {boxLabels.length} 张</span>
+          <span className="pill">托盘标签 {palletLabels.length} 张</span>
         </div>
-        <LabelPreview labels={boxLabels} />
-      </div>
 
-      <div className="card labels-sec">
-        <div className="sec-head">
-          <h4>托盘标签（{palletLabels.length} 张）</h4>
-          <button className="primary" onClick={() => onPrintGroup('pallet')} disabled={palletLabels.length === 0}>打印托盘标签</button>
+        <div className="card labels-sec">
+          <div className="sec-head">
+            <h4>桶 / 箱标签 <span>{boxLabels.length} 张</span></h4>
+            <button type="button" className="primary" onClick={() => onPrintGroup('box')} disabled={boxLabels.length === 0}>打印桶/箱标签</button>
+          </div>
+          <LabelPreview labels={boxLabels} />
         </div>
-        <LabelPreview labels={palletLabels} />
+
+        <div className="card labels-sec">
+          <div className="sec-head">
+            <h4>托盘标签 <span>{palletLabels.length} 张</span></h4>
+            <button type="button" className="primary" onClick={() => onPrintGroup('pallet')} disabled={palletLabels.length === 0}>打印托盘标签</button>
+          </div>
+          <LabelPreview labels={palletLabels} />
+        </div>
       </div>
     </div>
   )

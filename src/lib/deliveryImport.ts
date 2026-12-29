@@ -240,6 +240,12 @@ const CN_MAP: Record<string, { pn: string; name: string; desc: string; unit: str
   '24002053': { pn: 'A04000001996', name: '硅胶', desc: '硅胶/灌封胶B胶/2KG/桶', unit: 'KG' },
 }
 
+/** 一道客户物料编码 → 中环物料编码（不是一道的编码就原样返回） */
+export function shipPnOf(pn: string): string {
+  const key = String(pn ?? '').trim()
+  return CN_MAP[key]?.pn ?? key
+}
+
 /** 行 → LabelData（箱标签或托标签），标签模板按中环出 */
 function rowToLabelData(
   row: DeliveryRow,

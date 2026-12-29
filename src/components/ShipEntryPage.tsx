@@ -8,7 +8,7 @@
 import { useMemo } from 'react'
 import {
   SHIP_MATERIALS, findShipMaterial, bucketKgOf, totalBuckets, newShipEntry,
-  palletBucketsOf, A_PALLET_BUCKETS, B_PALLET_BUCKETS,
+  A_PALLET_BUCKETS, B_PALLET_BUCKETS,
   type ShipEntry, type DrumPerPallet,
 } from '../lib/shipment'
 
@@ -20,6 +20,7 @@ export interface ShipEntryPageProps {
   lastUpload: ShipEntry[] | null
   onUseLastUpload: () => void
   onGenerate: () => void
+  issues?: { index: number; message: string }[]
 }
 
 function unique(list: (string | undefined | null)[]): string[] {
@@ -35,7 +36,7 @@ function unique(list: (string | undefined | null)[]): string[] {
 }
 
 export default function ShipEntryPage({
-  entries, onChange, drumPerPallet, onDrumChange, lastUpload, onUseLastUpload, onGenerate,
+  entries, onChange, drumPerPallet, onDrumChange, lastUpload, onUseLastUpload, onGenerate, issues,
 }: ShipEntryPageProps) {
   const dnOptions = useMemo(
     () => unique([...entries.map((e) => e.deliveryNo), ...(lastUpload ?? []).map((e) => e.deliveryNo)]),
@@ -61,117 +62,120 @@ export default function ShipEntryPage({
     patch(e.id, { pn, qty })
   }
 
+  const badIdx = new Set((issues ?? []).map((i) => i.index))
+
   return (
     <div className="page-body">
-      <div className="card">
-        <div className="card-head">
-          <h3>① 发货录入</h3>
-          <span className="hint">每一行 = 一个「物料 + 批号 + 数量」；总数、生产日期、有效期、箱号、二维码自动算</span>
-        </div>
+      <div className="page-inner">
+        <header className="page-head">
+          <div className="step-badge">1</div>
+          <div className="page-head-txt">
+            <h2>发货录入</h2>
+            <p className="sub">每行一个「物料 + 批号 + 数量」，总数、生产日期、有效期、箱号、二维码自动算</p>
+          </div>
+        </header>
 
-        <div className="ship-toolbar">
-          <div className="ship-opt">
-            <span className="ship-opt-label">密封胶每托桶数</span>
-            <label className="radio">
-              <input
-                type="radio" name="drumPallet" checked={drumPerPallet === 2}
-                onChange={() => onDrumChange(2)}
-              /> 2 桶/托（580KG）
-            </label>
-            <label className="radio">
-              <input
-                type="radio" name="drumPallet" checked={drumPerPallet === 4}
-                onChange={() => onDrumChange(4)}
-              /> 4 桶/托（1160KG）
-            </label>
+        <div className="card opt-card">
+          <div className="opt-row">
+            <span className="opt-title">密封胶每托桶数</span>
+            <div className="pill-opts">
+              <button
+                type="button" className={drumPerPallet === 2 ? 'on' : ''}
+                onClick={() => onDrumChange(2)}
+              >2 桶/托 · 580KG</button>
+              <button
+                type="button" className={drumPerPallet === 4 ? 'on' : ''}
+                onClick={() => onDrumChange(4)}
+              >4 桶/托 · 1160KG</button>
+            </div>
             <span className="hint">A组分 {A_PALLET_BUCKETS} 桶/托 · B组分 {B_PALLET_BUCKETS} 桶/托（50 箱×6 桶）· 支胶不算托</span>
           </div>
         </div>
 
-        <div className="ship-table-wrap">
-          <table className="ship-table">
-            <thead>
-              <tr>
-                <th style={{ width: 34 }}>#</th>
-                <th>线下送货单单号</th>
-                <th>基地</th>
-                <th>物料编码</th>
-                <th style={{ width: 86 }}>数量(KG)</th>
-                <th>批号</th>
-                <th style={{ width: 62 }}>每桶KG</th>
-                <th style={{ width: 54 }}>总数</th>
-                <th style={{ width: 44 }} />
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e, i) => {
-                const mat = findShipMaterial(e.pn)
-                const kg = mat ? bucketKgOf(mat) : null
-                const qty = Number(String(e.qty).replace(/[^\d.-]/g, ''))
-                const total = totalBuckets(qty, kg)
-                const cap = mat ? palletBucketsOf(mat, drumPerPallet) : null
-                return (
-                  <tr key={e.id}>
-                    <td className="num">{i + 1}</td>
-                    <td>
-                      <input
-                        list="ship-dn-list" value={e.deliveryNo} placeholder="2510003118"
-                        onChange={(ev) => patch(e.id, { deliveryNo: ev.target.value })}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        list="ship-base-list" value={e.base} placeholder="BYGZ003P"
-                        onChange={(ev) => patch(e.id, { base: ev.target.value.toUpperCase() })}
-                      />
-                    </td>
-                    <td>
-                      <select value={e.pn} onChange={(ev) => pickMaterial(e, ev.target.value)}>
-                        <option value="">— 选物料 —</option>
-                        {SHIP_MATERIALS.map((m) => (
-                          <option key={m.pn} value={m.pn}>{m.pn}｜{m.name}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <input
-                        type="number" min={0} step="1" value={e.qty}
-                        onChange={(ev) => patch(e.id, { qty: ev.target.value })}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        list="ship-batch-list" value={e.batch} placeholder="G261213C3234"
-                        onChange={(ev) => patch(e.id, { batch: ev.target.value.toUpperCase() })}
-                      />
-                    </td>
-                    <td className="num">{kg ?? '—'}</td>
-                    <td className="num">{total ?? '—'}</td>
-                    <td>
-                      <button
-                        className="ghost" title="删掉这行"
-                        onClick={() => onChange(entries.filter((x) => x.id !== e.id))}
-                      >✕</button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="hint" style={{ margin: '6px 0 10px' }}>
-          {entries.some((e) => e.pn && findShipMaterial(e.pn) && palletBucketsOf(findShipMaterial(e.pn)!, drumPerPallet))
-            ? `每托桶数：密封胶按 ${drumPerPallet} 桶/托 算托盘号`
-            : ''}
+        {issues && issues.length > 0 && (
+          <div className="alert">
+            <b>还有 {issues.length} 处要改，改完再点生成：</b>
+            {issues.map((it, i) => <div key={i} className="alert-line">· {it.message}</div>)}
+          </div>
+        )}
+
+        <div className="entry-list">
+          {entries.map((e, i) => {
+            const mat = findShipMaterial(e.pn)
+            const kg = mat ? bucketKgOf(mat) : null
+            const qty = Number(String(e.qty).replace(/[^\d.-]/g, ''))
+            const total = totalBuckets(qty, kg)
+            return (
+              <div key={e.id} className={`entry-row${badIdx.has(i) ? ' bad' : ''}`}>
+                <div className="entry-no">{i + 1}</div>
+
+                <div className="f">
+                  <label>线下送货单单号</label>
+                  <input
+                    list="ship-dn-list" value={e.deliveryNo} placeholder="2510003118"
+                    onChange={(ev) => patch(e.id, { deliveryNo: ev.target.value })}
+                  />
+                </div>
+
+                <div className="f">
+                  <label>基地</label>
+                  <input
+                    list="ship-base-list" value={e.base} placeholder="BYGZ003P"
+                    onChange={(ev) => patch(e.id, { base: ev.target.value.toUpperCase() })}
+                  />
+                </div>
+
+                <div className="f f-pn">
+                  <label>物料编码</label>
+                  <select value={e.pn} onChange={(ev) => pickMaterial(e, ev.target.value)}>
+                    <option value="">— 选物料 —</option>
+                    {SHIP_MATERIALS.map((m) => (
+                      <option key={m.pn} value={m.pn}>{m.pn} · {m.name}</option>
+                    ))}
+                  </select>
+                  {mat && <div className="f-hint" title={mat.spec}>{mat.spec}</div>}
+                </div>
+
+                <div className="f">
+                  <label>数量(KG)</label>
+                  <input
+                    type="number" min={0} step="1" value={e.qty} placeholder={mat?.defaultQty ? String(mat.defaultQty) : '数量'}
+                    onChange={(ev) => patch(e.id, { qty: ev.target.value })}
+                  />
+                </div>
+
+                <div className="f">
+                  <label>批号</label>
+                  <input
+                    list="ship-batch-list" value={e.batch} placeholder="G261213C3234"
+                    onChange={(ev) => patch(e.id, { batch: ev.target.value.toUpperCase() })}
+                  />
+                </div>
+
+                <div className="chips">
+                  <span className="chip"><em>每桶</em><b>{kg ?? '—'}</b></span>
+                  <span className="chip"><em>总数</em><b>{total ?? '—'}</b></span>
+                </div>
+
+                <button
+                  type="button" className="icon-btn" title="删掉这行"
+                  onClick={() => onChange(entries.filter((x) => x.id !== e.id))}
+                >✕</button>
+              </div>
+            )
+          })}
         </div>
 
-        <div className="btn-row">
-          <button onClick={() => onChange([...entries, newShipEntry()])}>＋ 添加一行</button>
-          <button onClick={onUseLastUpload} disabled={!lastUpload || lastUpload.length === 0}
-            title={lastUpload ? '用上次上传的送货单里的 单号/基地/物料/数量/批号 覆盖当前录入' : '还没有上传过送货单'}>
+        <div className="list-foot">
+          <button type="button" onClick={() => onChange([...entries, newShipEntry()])}>＋ 添加一行</button>
+          <button
+            type="button" onClick={onUseLastUpload} disabled={!lastUpload || lastUpload.length === 0}
+            title={lastUpload ? '用上次上传的送货单里的 单号/基地/物料/数量/批号 覆盖当前录入' : '还没有上传过送货单（在「手动标签 / 导入送货单」页签上传）'}
+          >
             用上次上传的数据预填{lastUpload ? `（${lastUpload.length} 行）` : ''}
           </button>
-          <button className="primary" onClick={onGenerate}>生成第 2 层表格 →</button>
+          <div className="spacer" />
+          <button type="button" className="primary lg" onClick={onGenerate}>生成第 2 层表格 →</button>
         </div>
 
         <datalist id="ship-dn-list">{dnOptions.map((v) => <option key={v} value={v} />)}</datalist>

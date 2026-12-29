@@ -15,7 +15,7 @@ import ShipEntryPage from './components/ShipEntryPage'
 import ShipTablePage from './components/ShipTablePage'
 import ShipLabelsPage from './components/ShipLabelsPage'
 import { LABEL_TYPES, LABEL_TYPE_MAP, defaultLabelForType, type LabelTypeId } from './lib/labelTypes'
-import { parseDeliveryWorkbook, buildDeliveryLabels } from './lib/deliveryImport'
+import { parseDeliveryWorkbook, buildDeliveryLabels, shipPnOf } from './lib/deliveryImport'
 import { addMonths, formatDisplayDate, today } from './lib/dateRules'
 import {
   buildShipment, loadShipDraft, saveShipDraft, loadLastUpload, saveLastUpload, newShipEntry,
@@ -76,6 +76,7 @@ export default function App() {
   const [drumPerPallet, setDrumPerPallet] = useState<DrumPerPallet>(() => loadShipDraft()?.drumPerPallet ?? 2)
   const [lastUpload, setLastUpload] = useState<ShipEntry[] | null>(() => loadLastUpload())
   const [shipResult, setShipResult] = useState<ShipmentResult | null>(null)
+  const [entryIssues, setEntryIssues] = useState<{ index: number; message: string }[]>([])
 
   // 打印：printQueue = 这次要打印的标签（null = 用 labels）
   const [printQueue, setPrintQueue] = useState<LabelData[] | null>(null)
@@ -178,7 +179,7 @@ export default function App() {
       const uploadEntries = parsed.rows.map((r) => newShipEntry({
         deliveryNo: r.deliveryNo,
         base: r.base || r.factory || '',
-        pn: r.pn,
+        pn: shipPnOf(r.pn),
         qty: r.packageQty ? String(r.packageQty) : '',
         batch: r.batchNo,
       }))
@@ -198,6 +199,7 @@ export default function App() {
   const handleShipGenerate = useCallback(() => {
     const res = buildShipment(entries, { drumPerPallet })
     setShipResult(res)
+    setEntryIssues(res.issues)
     if (res.rows.length === 0) {
       showToast(res.issues.length > 0 ? `还不能生成：${res.issues[0].message}` : '还没有填内容')
       return
@@ -290,6 +292,7 @@ export default function App() {
     <>
       <div className="shell no-print">
         <div className="tabs">
+          <div className="brand">TCL 中环 · 硅胶标签</div>
           {PAGES.map((p) => (
             <button
               key={p.id}
@@ -298,6 +301,8 @@ export default function App() {
             >{p.label}</button>
           ))}
         </div>
+
+        {toast && <div className="toast">{toast}</div>}
 
         {page === 'entry' && (
           <ShipEntryPage
@@ -308,6 +313,7 @@ export default function App() {
             lastUpload={lastUpload}
             onUseLastUpload={handleUseLastUpload}
             onGenerate={handleShipGenerate}
+            issues={entryIssues}
           />
         )}
 
