@@ -7,7 +7,7 @@
 
 import { useMemo } from 'react'
 import {
-  SHIP_MATERIALS, findShipMaterial, bucketKgOf, totalBuckets, newShipEntry,
+  SHIP_MATERIALS, findShipMaterial, bucketKgOf, totalBuckets, labelCountOf, newShipEntry,
   A_PALLET_BUCKETS, B_PALLET_BUCKETS,
   type ShipEntry, type DrumPerPallet,
 } from '../lib/shipment'
@@ -71,7 +71,7 @@ export default function ShipEntryPage({
           <div className="step-badge">1</div>
           <div className="page-head-txt">
             <h2>发货录入</h2>
-            <p className="sub">每行一个「物料 + 批号 + 数量」，总数、生产日期、有效期、箱号、二维码自动算</p>
+            <p className="sub">每行填一个「物料 + 批号 + 数量（KG）」；按桶自动拆张：密封胶 / A组分 一桶一张，B组分 6 桶（12KG）一张</p>
           </div>
         </header>
 
@@ -105,6 +105,7 @@ export default function ShipEntryPage({
             const kg = mat ? bucketKgOf(mat) : null
             const qty = Number(String(e.qty).replace(/[^\d.-]/g, ''))
             const total = totalBuckets(qty, kg)
+            const labelCount = mat && qty > 0 ? labelCountOf(qty, mat) : null
             return (
               <div key={e.id} className={`entry-row${badIdx.has(i) ? ' bad' : ''}`}>
                 <div className="entry-no">{i + 1}</div>
@@ -155,6 +156,7 @@ export default function ShipEntryPage({
                 <div className="chips">
                   <span className="chip"><em>每桶</em><b>{kg ?? '—'}</b></span>
                   <span className="chip"><em>总数</em><b>{total ?? '—'}</b></span>
+                  <span className="chip"><em>标签</em><b>{labelCount ?? '—'}</b></span>
                 </div>
 
                 <button

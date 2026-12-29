@@ -100,10 +100,42 @@ describe('buildShipment 送货单行', () => {
     expect(res.rows[0].unit).toBe('KG')
   })
 
-  it('580KG 一行：总数=2、二维码第 5 段=2、箱号不变', () => {
+  it('密封胶 580KG → 一桶一标签：拆成 2 行（各 290KG/总数1），箱号 01、02', () => {
     const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '580', batch: 'G270109C3234' })], { drumPerPallet: 2 })
-    expect(res.rows[0].total).toBe(2)
-    expect(res.rows[0].qr).toBe('A04800003325;BYGZ003P;270109;580;2;A04800003325BYGZ003P27010901;580;')
+    expect(res.rows).toHaveLength(2)
+    expect(res.rows.map((r) => r.qty)).toEqual([290, 290])
+    expect(res.rows.map((r) => r.total)).toEqual([1, 1])
+    expect(res.rows[0].boxNo).toBe('A04800003325BYGZ003P27010901')
+    expect(res.rows[1].boxNo).toBe('A04800003325BYGZ003P27010902')
+    expect(res.rows[0].qr).toBe('A04800003325;BYGZ003P;270109;290;1;A04800003325BYGZ003P27010901;290;')
+    expect(res.boxLabels).toHaveLength(2)
+    expect(res.boxLabels.every((l) => l.qty === '290')).toBe(true)
+  })
+
+  it('A组分 数量=576KG（48 桶）→ 48 行，每行 12KG、总数 1', () => {
+    const res = buildShipment([E({ base: 'BYGZ003P', pn: A_PN, qty: '576', batch: 'G261213C3234' })], { drumPerPallet: 2 })
+    expect(res.rows).toHaveLength(48)
+    expect(res.rows[0].qty).toBe(12)
+    expect(res.rows[47].qty).toBe(12)
+    expect(res.rows[47].boxNo).toBe('A04800003676BYGZ003P26121348')
+    expect(res.boxLabels).toHaveLength(48)
+    expect(res.pallets).toHaveLength(1)
+    expect(res.pallets[0].buckets).toBe(48)
+    expect(res.pallets[0].boxTo).toBe('48')
+  })
+
+  it('B组分 6 桶（12KG）一标签：24KG → 2 行（各 12KG、总数 6）；16KG → 12KG + 4KG', () => {
+    const res = buildShipment([E({ base: 'BYGZ004P', pn: B_PN, qty: '24', batch: 'G261213C3234' })], { drumPerPallet: 2 })
+    expect(res.rows).toHaveLength(2)
+    expect(res.rows.map((r) => r.qty)).toEqual([12, 12])
+    expect(res.rows.map((r) => r.total)).toEqual([6, 6])
+    expect(res.rows[0].qr).toBe('A04800003226;BYGZ004P;261213;12;6;A04800003226BYGZ004P26121301;12;')
+    expect(res.boxLabels[0].labelType).toBe('b-box')
+
+    const res2 = buildShipment([E({ base: 'BYGZ004P', pn: B_PN, qty: '16', batch: 'G261213C3234' })], { drumPerPallet: 2 })
+    expect(res2.rows).toHaveLength(2)
+    expect(res2.rows.map((r) => r.qty)).toEqual([12, 4])
+    expect(res2.rows.map((r) => r.total)).toEqual([6, 2])
   })
 
   it('同一批号跨物料：箱号流水接着排（与 VBA CountIf 一致）', () => {
@@ -189,12 +221,27 @@ describe('托盘（两位托盘号，每个 物料+批号 从 01 顺排）', () 
     expect(res.pallets[0].boxTo).toBe('03')
   })
 
-  it('580KG 一行（总数 2）2 桶/托 → 托 01 一托装完', () => {
+  it('密封胶 580KG 拆 2 桶后 2 桶/托 → 1 托（01-02）', () => {
     const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '580', batch: 'G270109C3234' })], { drumPerPallet: 2 })
     expect(res.pallets).toHaveLength(1)
     expect(res.pallets[0].buckets).toBe(2)
     expect(res.pallets[0].qty).toBe(580)
-    expect(res.rows[0].palletNo).toBe('01')
+    expect(res.pallets[0].boxFrom).toBe('01')
+    expect(res.pallets[0].boxTo).toBe('02')
+    expect(res.rows.map((r) => r.palletNo)).toEqual(['01', '01'])
+  })
+
+  it('密封胶 870KG（3 桶）2 桶/托 → 托 01（01-02 满）+ 托 02（03 不足也算一托）', () => {
+    const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '870', batch: 'G270109C3234' })], { drumPerPallet: 2 })
+    expect(res.rows).toHaveLength(3)
+    expect(res.pallets).toHaveLength(2)
+    expect(res.pallets[0].buckets).toBe(2)
+    expect(res.pallets[0].boxFrom).toBe('01')
+    expect(res.pallets[0].boxTo).toBe('02')
+    expect(res.pallets[1].palletNo).toBe('02')
+    expect(res.pallets[1].buckets).toBe(1)
+    expect(res.pallets[1].qty).toBe(290)
+    expect(res.rows.map((r) => r.palletNo)).toEqual(['01', '01', '02'])
   })
 
   it('A组分 50 桶（48 桶/托）→ 托 01（01-48），托 02（49-50）', () => {

@@ -106,6 +106,28 @@ export const B_BOX_BUCKETS = 6 // 一箱 6 桶（12KG）
 export const B_PALLET_BOXES = 50
 export const B_PALLET_BUCKETS = B_PALLET_BOXES * B_BOX_BUCKETS // 300 桶 = 600KG
 
+/** 每张桶标签（一箱）含几桶：密封胶 1 桶（290KG 一标签）、A组分 1 桶（12KG 一标签）、B组分 6 桶（12KG 一标签） */
+export function boxBucketsOf(mat: { name?: string }): number {
+  const nm = mat.name ?? ''
+  if (/B胶|B组分/.test(nm)) return 6
+  return 1
+}
+
+/** 一张桶标签 / 一箱 是多少 KG（密封胶 290、A 12、B 12） */
+export function boxQtyOf(mat: { name?: string; spec?: string; defaultQty?: number | null }): number | null {
+  const kg = bucketKgOf(mat)
+  if (!kg) return null
+  return kg * boxBucketsOf(mat)
+}
+
+/** 这一行数量一共出几张桶标签（= 箱数）：密封胶/A组分 一桶一张，B组分 6 桶一张 */
+export function labelCountOf(qty: number, mat: { name?: string; spec?: string; defaultQty?: number | null }): number {
+  const kg = bucketKgOf(mat)
+  const total = totalBuckets(qty, kg)
+  if (total == null) return 1
+  return Math.max(1, Math.ceil(total / boxBucketsOf(mat)))
+}
+
 /** 这个物料一托多少桶；支胶/认不出 = null（不算托） */
 export function palletBucketsOf(mat: { name?: string }, drumPerPallet: DrumPerPallet): number | null {
   const nm = mat.name ?? ''
@@ -270,30 +292,47 @@ export function buildShipment(
 
     const kg = bucketKgOf(mat)
     const total = totalBuckets(qty, kg)
-    const seq = (batchCount.get(batch) ?? 0) + 1
-    batchCount.set(batch, seq)
-    const boxNo = `${pn}${base}${bd.ymd}${String(seq).padStart(2, '0')}`
-    const qtyStr = String(qty)
-    const qr = `${pn};${base};${bd.ymd};${qtyStr};${total ?? 1};${boxNo};${qtyStr};`
+    const deliveryNo = String(e.deliveryNo ?? '').trim()
 
-    rows.push({
-      deliveryNo: String(e.deliveryNo ?? '').trim(),
-      pn,
-      name: mat.name,
-      spec: mat.spec,
-      maker: mat.maker,
-      code: mat.code,
-      base,
-      qty,
-      total,
-      unit: mat.unit,
-      batch,
-      prodDate: bd.display,
-      validDate: validDateOf(bd.date),
-      boxNo,
-      qr,
-      palletNo: '',
-    })
+    const pushRow = (rowQty: number, rowTotal: number | null) => {
+      const seq = (batchCount.get(batch) ?? 0) + 1
+      batchCount.set(batch, seq)
+      const boxNo = `${pn}${base}${bd.ymd}${String(seq).padStart(2, '0')}`
+      const qtyStr = String(rowQty)
+      const qr = `${pn};${base};${bd.ymd};${qtyStr};${rowTotal ?? 1};${boxNo};${qtyStr};`
+      rows.push({
+        deliveryNo,
+        pn,
+        name: mat.name,
+        spec: mat.spec,
+        maker: mat.maker,
+        code: mat.code,
+        base,
+        qty: rowQty,
+        total: rowTotal,
+        unit: mat.unit,
+        batch,
+        prodDate: bd.display,
+        validDate: validDateOf(bd.date),
+        boxNo,
+        qr,
+        palletNo: '',
+      })
+    }
+
+    if (total == null) {
+      // 支胶等认不出每桶 KG 的：不拆行，一行一张标签
+      pushRow(qty, null)
+    } else {
+      // 桶标签拆分：密封胶 / A组分 一桶一张；B组分 6 桶（12KG）一张
+      const perBox = boxBucketsOf(mat)
+      let remain = total
+      while (remain > 0) {
+        const b = Math.min(perBox, remain)
+        pushRow(Math.round(b * (kg as number) * 100) / 100, b)
+        remain -= b
+      }
+    }
   })
 
   // ---- 托盘：同一（物料编码 + 批号）按行序累计桶数，够一托就封托 ----
