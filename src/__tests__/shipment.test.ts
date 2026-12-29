@@ -294,6 +294,49 @@ describe('托盘（两位托盘号，每个 物料+批号 从 01 顺排）', () 
   })
 })
 
+describe('托盘标签与桶标签只有两处不同：编号(01…) + 整托数量，其它一致', () => {
+  it('密封胶 4 桶 2 桶/托：托盘标签 01(580) / 02(580)；二维码格式与桶标签同一套', () => {
+    const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '1160', batch: 'G261213C3234' })], { drumPerPallet: 2 })
+    const box0 = res.boxLabels[0]
+    const pal0 = res.palletLabels[0]
+    // 两处不同
+    expect(pal0.serial).toBe('01')
+    expect(pal0.qty).toBe('580')
+    expect(box0.serial).toBe('A04800003325BYGZ003P261213001')
+    expect(box0.qty).toBe('290')
+    // 其它一致
+    expect(pal0.pn).toBe(box0.pn)
+    expect(pal0.name).toBe(box0.name)
+    expect(pal0.desc).toBe(box0.desc)
+    expect(pal0.code).toBe(box0.code)
+    expect(pal0.unit).toBe(box0.unit)
+    expect(pal0.prodDate).toBe(box0.prodDate)
+    expect(pal0.validDate).toBe(box0.validDate)
+    expect(pal0.kind).toBe('pallet')
+    // 二维码同格式：物料;基地;YYMMDD;数量;总数;编号;数量;
+    expect(box0.qrPayload).toBe('A04800003325;BYGZ003P;261213;290;1;A04800003325BYGZ003P261213001;290;')
+    expect(pal0.qrPayload).toBe('A04800003325;BYGZ003P;261213;580;2;01;580;')
+    expect(res.palletLabels[1].serial).toBe('02')
+    expect(res.palletLabels[1].qrPayload).toBe('A04800003325;BYGZ003P;261213;580;2;02;580;')
+  })
+
+  it('密封胶 4 桶 4 桶/托：托盘标签 01，数量 1160，桶数 4', () => {
+    const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '1160', batch: 'G261213C3234' })], { drumPerPallet: 4 })
+    expect(res.palletLabels).toHaveLength(1)
+    expect(res.palletLabels[0].qty).toBe('1160')
+    expect(res.palletLabels[0].qrPayload).toBe('A04800003325;BYGZ003P;261213;1160;4;01;1160;')
+  })
+
+  it('A组分 48 桶/托：托盘标签 01 数量 576（48×12）', () => {
+    const res = buildShipment(Array.from({ length: 48 }, () => E({ base: 'BYGZ003P', pn: A_PN, qty: '12', batch: 'G261213C3234' })), { drumPerPallet: 2 })
+    expect(res.palletLabels).toHaveLength(1)
+    expect(res.palletLabels[0].serial).toBe('01')
+    expect(res.palletLabels[0].qty).toBe('576')
+    expect(res.palletLabels[0].qrPayload).toBe('A04800003676;BYGZ003P;261213;576;48;01;576;')
+    expect(res.palletLabels[0].desc).toBe(res.boxLabels[0].desc)
+  })
+})
+
 describe('箱号流水（001…）与托盘流水（01…）两套独立编号', () => {
   it('密封胶 4 桶 2 桶/托：箱号 001-004，托盘 01（001-002）、02（003-004）', () => {
     const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '1160', batch: 'G261213C3234' })], { drumPerPallet: 2 })

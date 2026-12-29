@@ -6,7 +6,7 @@
  *   生产日期 = 批号里 6 位 YYMMDD（例 G261213C3234 → 2026/12/13）
  *   有效期   = 生产日期 + 9 个月
  *   箱号     = 物料编码 + 基地 + YYMMDD + 3 位流水（同一批号内 001,002,…）
- *   二维码   = 物料编码;基地;YYMMDD;数量;总数;箱号;数量;
+ *   二维码   = 物料编码;基地;YYMMDD;数量;总数;箱号;数量;（托盘标签同一套：数量=整托KG、总数=整托桶数、编号=托盘号 01）
  *
  * 托盘（新增）:
  *   密封胶：2 桶/托（580KG）或 4 桶/托（1160KG）—— 录入页单独选
@@ -208,6 +208,8 @@ export interface ShipRow {
   batch: string
   prodDate: string
   validDate: string
+  /** 批号里的 YYMMDD（二维码用） */
+  ymd: string
   boxNo: string
   qr: string
   /** 托盘号（01…）；不算托的物料为空 */
@@ -220,6 +222,8 @@ export interface ShipPallet {
   name: string
   spec: string
   batch: string
+  base: string
+  ymd: string
   /** 桶数 */
   buckets: number
   /** 数量 KG */
@@ -314,6 +318,7 @@ export function buildShipment(
         batch,
         prodDate: bd.display,
         validDate: validDateOf(bd.date),
+        ymd: bd.ymd,
         boxNo,
         qr,
         palletNo: '',
@@ -377,6 +382,8 @@ export function buildShipment(
         name: first.name,
         spec: first.spec,
         batch: first.batch,
+        base: first.base,
+        ymd: first.ymd,
         buckets: curBuckets,
         qty: Math.round(curBuckets * kg * 100) / 100,
         boxFrom: first.boxNo.slice(-3),
@@ -448,7 +455,7 @@ export function buildShipment(
       remarkVariant: 'none',
       remarkChecked: [],
       remarkText: '',
-      qrPayload: `${p.pn};${p.batch};${p.prodDate};${qty}${unit};${p.palletNo}`,
+      qrPayload: `${p.pn};${p.base};${p.ymd};${qty};${p.buckets};${p.palletNo};${qty};`,
     }
   })
 
