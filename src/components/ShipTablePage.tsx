@@ -6,7 +6,7 @@
  */
 
 import type { ShipmentResult } from '../lib/shipment'
-import { SHIP_TABLE_HEADER, downloadShipmentXlsx, shipmentFileName } from '../lib/shipmentExport'
+import { SHIP_TABLE_HEADER, PALLET_TABLE_HEADER, palletToArray, downloadShipmentXlsx, shipmentFileName } from '../lib/shipmentExport'
 
 export interface ShipTablePageProps {
   result: ShipmentResult
@@ -91,31 +91,29 @@ export default function ShipTablePage({ result, onBack, onNext }: ShipTablePageP
         </div>
 
         <div className="card pad0">
-          <div className="card-title">托盘清单 <span>{pallets.length} 个托盘（托盘号两位，每个 物料+批号 从 01 起）</span></div>
+          <div className="card-title">托盘清单 <span>按《托盘标签批量导入.xlsm》模板：数量=该托桶数、总数=一托重量、箱号=托盘号（01、02…）</span></div>
           {pallets.length === 0
             ? <div className="empty-line">没有可算托的行（支胶不算托）。</div>
             : (
               <div className="ship-table-wrap">
                 <table className="ship-table grid-table">
                   <thead>
-                    <tr>
-                      <th>托盘号</th><th>供应商批次号</th><th>物料编码</th><th>物料名称</th>
-                      <th>桶数</th><th>数量(KG)</th><th>箱号范围</th><th>箱数</th>
-                    </tr>
+                    <tr>{PALLET_TABLE_HEADER.map((h) => <th key={h}>{h}</th>)}</tr>
                   </thead>
                   <tbody>
-                    {pallets.map((p, i) => (
-                      <tr key={i}>
-                        <td className="num strong">{p.palletNo}</td>
-                        <td>{p.batch}</td>
-                        <td>{p.pn}</td>
-                        <td>{p.name}</td>
-                        <td className="num">{p.buckets}</td>
-                        <td className="num">{p.qty}</td>
-                        <td>{p.boxFrom === p.boxTo ? p.boxFrom : `${p.boxFrom}-${p.boxTo}`}</td>
-                        <td className="num">{p.boxCount}</td>
-                      </tr>
-                    ))}
+                    {pallets.map((p, i) => {
+                      const arr = palletToArray(p)
+                      return (
+                        <tr key={i}>
+                          {arr.map((v, k) => (
+                            <td
+                              key={k}
+                              className={k === 7 || k === 8 ? 'num' : k === 3 ? 'wrap' : k === 14 ? 'wrap qr' : ''}
+                            >{v}</td>
+                          ))}
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

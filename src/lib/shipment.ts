@@ -6,7 +6,7 @@
  *   生产日期 = 批号里 6 位 YYMMDD（例 G261213C3234 → 2026/12/13）
  *   有效期   = 生产日期 + 9 个月
  *   箱号     = 物料编码 + 基地 + YYMMDD + 3 位流水（同一批号内 001,002,…）
- *   二维码   = 物料编码;基地;YYMMDD;数量;总数;箱号;数量;（托盘标签同一套：数量=整托KG、总数=整托桶数、编号=托盘号 01）
+ *   二维码   = 物料编码;基地;YYMMDD;数量;总数;箱号;数量;（托盘模板：数量=该托桶数、总数=一托重量KG、箱号=托盘号 01）
  *
  * 托盘（新增）:
  *   密封胶：2 桶/托（580KG）或 4 桶/托（1160KG）—— 录入页单独选
@@ -217,17 +217,24 @@ export interface ShipRow {
 }
 
 export interface ShipPallet {
+  /** 托盘号（01、02…） */
   palletNo: string
+  deliveryNo: string
   pn: string
   name: string
   spec: string
+  maker: string
+  code: string
+  unit: string
   batch: string
   base: string
   ymd: string
-  /** 桶数 */
+  /** 数量 = 该托桶数（托盘模板的「数量」列） */
   buckets: number
-  /** 数量 KG */
+  /** 总数 = 一托实际重量 KG（桶数 × 每桶KG，托盘模板的「总数」列） */
   qty: number
+  /** 二维码 = 物料编码;基地;YYMMDD;数量(桶数);总数(重量);箱号(托盘号);数量(桶数); */
+  qr: string
   boxFrom: string
   boxTo: string
   boxCount: number
@@ -376,16 +383,22 @@ export function buildShipment(
       const palletNo = String(seqNo).padStart(2, '0')
       const first = rows[cur[0]]
       const last = rows[cur[cur.length - 1]]
+      const palQty = Math.round(curBuckets * kg * 100) / 100
       pallets.push({
         palletNo,
+        deliveryNo: first.deliveryNo,
         pn: first.pn,
         name: first.name,
         spec: first.spec,
+        maker: first.maker,
+        code: first.code,
+        unit: first.unit,
         batch: first.batch,
         base: first.base,
         ymd: first.ymd,
         buckets: curBuckets,
-        qty: Math.round(curBuckets * kg * 100) / 100,
+        qty: palQty,
+        qr: `${first.pn};${first.base};${first.ymd};${curBuckets};${palQty};${palletNo};${curBuckets};`,
         boxFrom: first.boxNo.slice(-3),
         boxTo: last.boxNo.slice(-3),
         boxCount: cur.length,
@@ -432,32 +445,28 @@ export function buildShipment(
     qrPayload: r.qr,
   }))
 
-  const palletLabels: LabelData[] = pallets.map((p) => {
-    const qty = String(p.qty)
-    const unit = 'KG'
-    return {
-      kind: 'pallet',
-      brand: 'tcl',
-      labelType: palletLabelTypeOf(p.name),
-      pn: p.pn,
-      name: p.name,
-      desc: p.spec,
-      maker: findShipMaterial(p.pn)?.maker ?? MAKER,
-      code: findShipMaterial(p.pn)?.code ?? CODE,
-      qty,
-      unit,
-      prodDate: p.prodDate,
-      validDate: p.validDate,
-      serial: p.palletNo,
-      barcodeValue: p.palletNo,
-      batchNo: p.batch,
-      drawing: '',
-      remarkVariant: 'none',
-      remarkChecked: [],
-      remarkText: '',
-      qrPayload: `${p.pn};${p.base};${p.ymd};${qty};${p.buckets};${p.palletNo};${qty};`,
-    }
-  })
+  const palletLabels: LabelData[] = pallets.map((p) => ({
+    kind: 'pallet',
+    brand: 'tcl',
+    labelType: palletLabelTypeOf(p.name),
+    pn: p.pn,
+    name: p.name,
+    desc: p.spec,
+    maker: p.maker,
+    code: p.code,
+    qty: String(p.buckets),
+    unit: p.unit,
+    prodDate: p.prodDate,
+    validDate: p.validDate,
+    serial: p.palletNo,
+    barcodeValue: p.palletNo,
+    batchNo: p.batch,
+    drawing: '',
+    remarkVariant: 'none',
+    remarkChecked: [],
+    remarkText: '',
+    qrPayload: p.qr,
+  }))
 
   return { rows, pallets, boxLabels, palletLabels, issues }
 }

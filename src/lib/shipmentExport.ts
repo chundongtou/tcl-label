@@ -1,7 +1,7 @@
 /**
  * 第二层导出：一个 xlsx，两个工作表
  *   「送货单」  —— 14 列（xlsm Sheet1 去掉「总数」列；桶标签不需要总数）
- *   「托盘清单」—— 托盘与桶/箱分开列：托盘号、批号、物料、桶数、数量、箱号范围
+ *   「托盘清单」—— 15 列，按《托盘标签批量导入.xlsm》模板：数量=该托桶数、总数=一托重量、箱号=托盘号、二维码同模板
  */
 
 import * as XLSX from 'xlsx'
@@ -13,7 +13,8 @@ export const SHIP_TABLE_HEADER = [
 ] as const
 
 export const PALLET_TABLE_HEADER = [
-  '托盘号', '供应商批次号', '物料编码', '物料名称', '桶数', '数量(KG)', '箱号范围', '箱数',
+  '线下送货单单号', '物料编码', '物料名称', '规格型号', '生产商', '代码', '基地',
+  '数量', '总数', '单位', '供应商批次号', '生产日期', '有效期至', '箱号', '二维码',
 ] as const
 
 export function shipRowToArray(r: ShipRow): (string | number)[] {
@@ -25,8 +26,8 @@ export function shipRowToArray(r: ShipRow): (string | number)[] {
 
 export function palletToArray(p: ShipPallet): (string | number)[] {
   return [
-    p.palletNo, p.batch, p.pn, p.name, p.buckets, p.qty,
-    p.boxFrom === p.boxTo ? p.boxFrom : `${p.boxFrom}-${p.boxTo}`, p.boxCount,
+    p.deliveryNo, p.pn, p.name, p.spec, p.maker, p.code, p.base,
+    p.buckets, p.qty, p.unit, p.batch, p.prodDate, p.validDate, p.palletNo, p.qr,
   ]
 }
 
@@ -37,7 +38,7 @@ export function buildShipmentWorkbook(rows: ShipRow[], pallets: ShipPallet[]): X
     { wch: 8 }, { wch: 6 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 34 }, { wch: 50 },
   ]
   const wp = XLSX.utils.aoa_to_sheet([PALLET_TABLE_HEADER as unknown as string[], ...pallets.map(palletToArray)])
-  wp['!cols'] = [{ wch: 8 }, { wch: 18 }, { wch: 15 }, { wch: 10 }, { wch: 6 }, { wch: 10 }, { wch: 10 }, { wch: 6 }]
+  wp['!cols'] = ws['!cols']
 
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, '送货单')
