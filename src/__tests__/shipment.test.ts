@@ -294,6 +294,50 @@ describe('托盘（两位托盘号，每个 物料+批号 从 01 顺排）', () 
   })
 })
 
+describe('箱号流水（001…）与托盘流水（01…）两套独立编号', () => {
+  it('密封胶 4 桶 2 桶/托：箱号 001-004，托盘 01（001-002）、02（003-004）', () => {
+    const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '1160', batch: 'G261213C3234' })], { drumPerPallet: 2 })
+    expect(res.rows.map((r) => r.boxNo.slice(-3))).toEqual(['001', '002', '003', '004'])
+    expect(res.pallets.map((p) => p.palletNo)).toEqual(['01', '02'])
+    expect(res.pallets[0].boxFrom).toBe('001')
+    expect(res.pallets[0].boxTo).toBe('002')
+    expect(res.pallets[1].boxFrom).toBe('003')
+    expect(res.pallets[1].boxTo).toBe('004')
+    expect(res.palletLabels.map((l) => l.serial)).toEqual(['01', '02'])
+    expect(res.pallets.map((p) => p.rowIndexes.length)).toEqual([2, 2])
+  })
+
+  it('4 桶/托：箱号仍是 001-004，但托盘只有 01（与箱号不对应）', () => {
+    const res = buildShipment([E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '1160', batch: 'G261213C3234' })], { drumPerPallet: 4 })
+    expect(res.rows.map((r) => r.boxNo.slice(-3))).toEqual(['001', '002', '003', '004'])
+    expect(res.pallets.map((p) => p.palletNo)).toEqual(['01'])
+    expect(res.pallets[0].boxTo).toBe('004')
+  })
+
+  it('A组分 50 桶：箱号 001-050，托盘 01（001-048）、02（049-050）—— 不是 1:1', () => {
+    const res = buildShipment(Array.from({ length: 50 }, () => E({ base: 'BYGZ003P', pn: A_PN, qty: '12', batch: 'G261213C3234' })), { drumPerPallet: 2 })
+    expect(res.rows[0].boxNo.slice(-3)).toBe('001')
+    expect(res.rows[49].boxNo.slice(-3)).toBe('050')
+    expect(res.pallets.map((p) => p.palletNo)).toEqual(['01', '02'])
+    expect(res.pallets[0].rowIndexes.length).toBe(48)
+    expect(res.pallets[1].rowIndexes.length).toBe(2)
+  })
+
+  it('两个批号各自从 001 / 01 起（两套流水都按 物料+批号 重新开始）', () => {
+    const res = buildShipment([
+      E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '580', batch: 'G261213C3234' }),
+      E({ base: 'BYGZ003P', pn: DRUM_PN, qty: '580', batch: 'G261104C1218' }),
+    ], { drumPerPallet: 2 })
+    expect(res.rows.map((r) => r.boxNo)).toEqual([
+      'A04800003325BYGZ003P261213001', 'A04800003325BYGZ003P261213002',
+      'A04800003325BYGZ003P261104001', 'A04800003325BYGZ003P261104002',
+    ])
+    expect(res.pallets.map((p) => `${p.batch}:${p.palletNo}`)).toEqual([
+      'G261213C3234:01', 'G261104C1218:01',
+    ])
+  })
+})
+
 describe('第二层导出 xlsx', () => {
   it('两个工作表：送货单（15 列）+ 托盘清单', () => {
     const entries = [1, 2, 3].map(() => E({
