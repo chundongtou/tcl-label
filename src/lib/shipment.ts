@@ -1,11 +1,11 @@
 /**
  * 发货录入 → 第二层「送货单 / 托盘清单」 → 第三层「桶/箱标签、托盘标签」
  *
- * 规则与《送货单新版批量导入（2位箱号）.xlsm》的 VBA（LabelAuto）一致：
+ * 规则与《送货单新版批量导入（2位箱号）.xlsm》的 VBA（LabelAuto）一致，唯箱号流水按 3 位（001…）：
  *   总数     = 数量 ÷ 每桶KG 四舍五入取整（最少 1）
  *   生产日期 = 批号里 6 位 YYMMDD（例 G261213C3234 → 2026/12/13）
  *   有效期   = 生产日期 + 9 个月
- *   箱号     = 物料编码 + 基地 + YYMMDD + 2 位流水（同一批号内 01,02,…）
+ *   箱号     = 物料编码 + 基地 + YYMMDD + 3 位流水（同一批号内 001,002,…）
  *   二维码   = 物料编码;基地;YYMMDD;数量;总数;箱号;数量;
  *
  * 托盘（新增）:
@@ -13,7 +13,7 @@
  *   A组分 ：48 桶/托（576KG）
  *   B组分 ：50 箱/托 × 6 桶/箱 = 300 桶/托（600KG）
  *   支胶  ：无（不算托）
- *   托盘号 = 每个（物料编码 + 批号）从 01 起顺排，两位（01、02…）
+ *   托盘号 = 每个（物料编码 + 批号）从 01 起顺排，两位（01、02…）；箱号流水 3 位（001、002…）
  */
 
 import { addMonths, formatDisplayDate } from './dateRules'
@@ -297,7 +297,7 @@ export function buildShipment(
     const pushRow = (rowQty: number, rowTotal: number | null) => {
       const seq = (batchCount.get(batch) ?? 0) + 1
       batchCount.set(batch, seq)
-      const boxNo = `${pn}${base}${bd.ymd}${String(seq).padStart(2, '0')}`
+      const boxNo = `${pn}${base}${bd.ymd}${String(seq).padStart(3, '0')}`
       const qtyStr = String(rowQty)
       const qr = `${pn};${base};${bd.ymd};${qtyStr};${rowTotal ?? 1};${boxNo};${qtyStr};`
       rows.push({
@@ -379,8 +379,8 @@ export function buildShipment(
         batch: first.batch,
         buckets: curBuckets,
         qty: Math.round(curBuckets * kg * 100) / 100,
-        boxFrom: first.boxNo.slice(-2),
-        boxTo: last.boxNo.slice(-2),
+        boxFrom: first.boxNo.slice(-3),
+        boxTo: last.boxNo.slice(-3),
         boxCount: cur.length,
         prodDate: first.prodDate,
         validDate: first.validDate,
