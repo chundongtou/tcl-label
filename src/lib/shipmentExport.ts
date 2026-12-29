@@ -27,7 +27,7 @@ export function shipRowToArray(r: ShipRow): (string | number)[] {
 export function palletToArray(p: ShipPallet): (string | number)[] {
   return [
     p.deliveryNo, p.pn, p.name, p.spec, p.maker, p.code, p.base,
-    p.qty, p.buckets, p.unit, p.batch, p.prodDate, p.validDate, p.palletNo, p.qr,
+    p.qty, p.buckets, p.unit, p.batch, p.prodDate, p.validDate, p.serial, p.qr,
   ]
 }
 

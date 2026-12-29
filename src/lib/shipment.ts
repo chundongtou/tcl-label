@@ -217,8 +217,10 @@ export interface ShipRow {
 }
 
 export interface ShipPallet {
-  /** 托盘号（01、02…） */
+  /** 托盘流水（01、02…，2 位） */
   palletNo: string
+  /** 托盘标签上的「箱号」= 物料编码 + 基地 + YYMMDD + 2位流水（例 A04800003325BYGZ003P27010901） */
+  serial: string
   deliveryNo: string
   pn: string
   name: string
@@ -383,9 +385,11 @@ export function buildShipment(
       const palletNo = String(seqNo).padStart(2, '0')
       const first = rows[cur[0]]
       const last = rows[cur[cur.length - 1]]
+      const palletSerial = `${first.pn}${first.base}${first.ymd}${palletNo}`
       const palQty = Math.round(curBuckets * kg * 100) / 100
       pallets.push({
         palletNo,
+        serial: palletSerial,
         deliveryNo: first.deliveryNo,
         pn: first.pn,
         name: first.name,
@@ -398,7 +402,7 @@ export function buildShipment(
         ymd: first.ymd,
         buckets: curBuckets,
         qty: palQty,
-        qr: `${first.pn};${first.base};${first.ymd};${palQty};${curBuckets};${palletNo};${palQty};`,
+        qr: `${first.pn};${first.base};${first.ymd};${palQty};${curBuckets};${palletSerial};${palQty};`,
         boxFrom: first.boxNo.slice(-3),
         boxTo: last.boxNo.slice(-3),
         boxCount: cur.length,
@@ -458,8 +462,8 @@ export function buildShipment(
     unit: p.unit,
     prodDate: p.prodDate,
     validDate: p.validDate,
-    serial: p.palletNo,
-    barcodeValue: p.palletNo,
+    serial: p.serial,
+    barcodeValue: p.serial,
     batchNo: p.batch,
     drawing: '',
     remarkVariant: 'none',
